@@ -29,7 +29,7 @@ from urllib.parse import urlparse
 import httpx
 
 from . import session
-from .const import STARLINK_AUTH_URL, STARLINK_WEB_SERVICE_LINES, UA
+from .const import STARLINK_AUTH_URL, STARLINK_PORTAL_HOME, STARLINK_WEB_SERVICE_LINES, UA
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -131,7 +131,15 @@ class CookieProbe:
             _LOGGER.debug("Cookie probe: closing the HTTP client failed", exc_info=True)
 
     def next_phase(self) -> str | None:
-        """Return the next phase to run, or ``None`` when all of them ran."""
+        """Return the next phase to run, or ``None`` when all of them ran.
+
+        A phase that failed fatally ends the sequence: the later phases build on
+        its result, so running them would only produce misleading lines - a
+        refused session left the service-line phase to report "no service
+        lines", which reads as a working cookie on an empty account.
+        """
+        if self.error is not None:
+            return None
         done = {result.key for result in self.results}
         for phase in self.phases:
             if phase not in done:
@@ -172,7 +180,7 @@ class CookieProbe:
             self.add_result(
                 PhaseResult(name, False, f"network error: {type(err).__name__}", _ms(started))
             )
-        except Exception as err:  # noqa: BLE001 - a probe must never break the flow
+        except Exception as err:
             _LOGGER.debug("Cookie check: phase %s failed unexpectedly: %s", name, err, exc_info=True)
             self.error = self.error or "cannot_connect"
             self.add_result(
@@ -207,7 +215,7 @@ class CookieProbe:
         """Touch the portal so the jar gets its rotated session cookies."""
         started = time.perf_counter()
         statuses = []
-        for url in ("https://www.starlink.com/account/home", STARLINK_AUTH_URL):
+        for url in (STARLINK_PORTAL_HOME, STARLINK_AUTH_URL):
             response = self._client.get(url, headers=_PORTAL_HEADERS)
             statuses.append(f"{urlparse(url).path} → HTTP {response.status_code}")
             if url.endswith("/account/home") and response.status_code == 200:
@@ -372,7 +380,7 @@ def _ms(started: float) -> int:
 
 __all__ = [
     "CONNECT_PHASES",
-    "CookieProbe",
     "PHASE_LABELS",
+    "CookieProbe",
     "PhaseResult",
 ]

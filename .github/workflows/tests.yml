@@ -1,0 +1,26 @@
+name: Tests
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v6
+      - name: Install
+        run: uv sync
+      - name: Ruff
+        run: uv run ruff check custom_components tests devtools
+      - name: Pytest
+        run: uv run pytest -q
+      - name: Credential scan
+        run: ./scripts/check-secrets.sh
+      - name: Upload package is clean
+        run: ./scripts/build-upload.sh release && ./scripts/verify-package.sh release

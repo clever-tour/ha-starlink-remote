@@ -1,12 +1,17 @@
 """Button platform for Starlink Remote."""
 from __future__ import annotations
+
+from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Any, Callable
+from typing import Any
+
 from homeassistant.components.button import ButtonEntity, ButtonEntityDescription
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
+
 from .const import DATA_DEVICES, DOMAIN
 from .entity_base import StarlinkEntity
+
 
 @dataclass(frozen=True, kw_only=True)
 class StarlinkButtonEntityDescription(ButtonEntityDescription):
@@ -71,12 +76,12 @@ async def async_setup_entry(hass: HomeAssistant, entry: Any, async_add_entities:
 class StarlinkDeviceButton(StarlinkEntity, ButtonEntity):
     """Representation of a Starlink button."""
     entity_description: StarlinkButtonEntityDescription
-    
+
     async def async_press(self) -> None:
         """Handle the button press."""
         req_data = self.entity_description.request_factory()
         await self.coordinator.async_send_command(
-            self.target_id, 
-            self.entity_description.request_field, 
+            self.target_id,
+            self.entity_description.request_field,
             req_data
         )

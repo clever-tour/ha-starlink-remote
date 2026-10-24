@@ -1,5 +1,8 @@
 """Constants for the Starlink Remote integration."""
 
+import os
+from urllib.parse import urlsplit, urlunsplit
+
 DOMAIN = "starlink_remote"
 
 #: Name of the integration, also used as the base of every config entry title.
@@ -65,3 +68,30 @@ STARLINK_DEVICE_TELEMETRY = (
 STARLINK_API_URL = "https://www.starlink.com/api/SpaceX.API.Device.Device/Handle"
 #: Session probe: the cookie is considered live while this does not answer 401.
 STARLINK_AUTH_URL = "https://api.starlink.com/auth-rp/auth/user"
+#: Portal page the session is primed against and scraped for hardware ids.
+STARLINK_PORTAL_HOME = "https://www.starlink.com/account/home"
+
+# --- Development override --------------------------------------------------------
+#: When set, every endpoint above is redirected to this base URL - scheme, host and
+#: port are replaced, the path is kept. It exists so the integration can be run
+#: against the local stand-in in ``devtools/starlink_mock`` (see DEVELOPMENT.md).
+#: Unset in every normal installation, where the constants above are used verbatim.
+DEV_BASE_URL = os.environ.get("STARLINK_REMOTE_DEV_BASE_URL", "").rstrip("/")
+
+
+def _dev_url(url: str) -> str:
+    """Return ``url`` pointed at the development base, path unchanged."""
+    if not DEV_BASE_URL:
+        return url
+    base = urlsplit(DEV_BASE_URL)
+    original = urlsplit(url)
+    return urlunsplit((base.scheme, base.netloc, original.path, original.query, ""))
+
+
+if DEV_BASE_URL:  # pragma: no cover - only ever active in a development setup
+    STARLINK_WEB_SERVICE_LINES = _dev_url(STARLINK_WEB_SERVICE_LINES)
+    STARLINK_TELEMETRYAGG_DATA_USAGE = _dev_url(STARLINK_TELEMETRYAGG_DATA_USAGE)
+    STARLINK_DEVICE_TELEMETRY = _dev_url(STARLINK_DEVICE_TELEMETRY)
+    STARLINK_API_URL = _dev_url(STARLINK_API_URL)
+    STARLINK_AUTH_URL = _dev_url(STARLINK_AUTH_URL)
+    STARLINK_PORTAL_HOME = _dev_url(STARLINK_PORTAL_HOME)

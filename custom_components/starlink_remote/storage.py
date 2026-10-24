@@ -24,6 +24,7 @@ the permission bits, the layout and the purge policy are defined in one place.
 """
 from __future__ import annotations
 
+import contextlib
 import json
 import logging
 import os
@@ -175,10 +176,8 @@ def purge_session_data(hass: HomeAssistant, entry_id: str) -> list[str]:
 
     # Tidy the directory away as well, but only when it ended up empty: with
     # the metrics file still inside os.rmdir() fails and the file stays put.
-    try:
+    with contextlib.suppress(OSError):
         os.rmdir(directory)
-    except OSError:
-        pass
 
     return removed
 
@@ -254,10 +253,8 @@ def migrate_legacy_files(
             entry_id,
         )
     # Tidy the flat directory away when nothing is left in it.
-    try:
+    with contextlib.suppress(OSError):
         os.rmdir(legacy)
-    except OSError:
-        pass
     return moved
 
 

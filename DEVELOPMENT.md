@@ -1,0 +1,152 @@
+# Development
+
+Everything needed to work on the integration without a Starlink account, and to
+see exactly what will be published before anything is pushed.
+
+## Layout
+
+| Path | What it is | Uploaded? |
+| --- | --- | --- |
+| `custom_components/starlink_remote/` | the integration | yes |
+| `docs/images/` | screenshots referenced by the README | yes |
+| `README.md`, `LICENSE`, `hacs.json`, `.gitignore` | repository metadata | yes |
+| `.github/workflows/hacs.yml`, `hassfest.yml` | the validation actions | yes |
+| `tests/` | 86 tests against the mock cloud | no |
+| `devtools/starlink_mock/` | deterministic Starlink cloud | no |
+| `devtools/validation/` | offline hassfest/HACS rules, credential scanner | no |
+| `scripts/` | upload builder, validation runner, secret gate | no |
+| `MEMORY/` | handover notes for the next maintainer | no |
+| `release/` | generated: the exact upload set | no |
+| `pyproject.toml`, `uv.lock`, `Makefile`, `docker-compose.dev.yml` | tooling | no |
+
+## Setup
+
+```bash
+export PATH="$HOME/.local/bin:$PATH"
+make install     # uv sync, Python 3.14, HA 2026.10.x
+make test
+```
+
+Home Assistant 2026.x requires Python >= 3.14. An older interpreter makes `uv`
+resolve a years-old Home Assistant without failing - check
+`uv pip list | grep homeassistant` if anything looks ancient.
+
+## The mock cloud
+
+`devtools/starlink_mock` answers the portal page, the account JSON APIs and the
+device gRPC-Web endpoint with protobuf messages built from the integration's own
+`*_pb2` modules. The tests route `httpx` into it; `make mock` serves it over
+HTTP for a live Home Assistant:
+
+```bash
+make mock &
+export STARLINK_REMOTE_DEV_BASE_URL=http://127.0.0.1:8787
+```
+
+Scenarios: `healthy`, `expired`, `no_service_lines`, `server_error`,
+`disabled`, `bypassed_router`, `zero_usage_total`, `degraded`. Switch at runtime
+with `POST /__scenario`, nudge a value with `POST /__mutate`
+(`{"dish": {"bootcount": 9}}`), inspect traffic with `GET /__requests`.
+
+`docker compose -f docker-compose.dev.yml up` runs the real Home Assistant
+against the same mock on port 8123.
+
+## What is verified
+
+```bash
+make test        # flows, coordinator, entities, events, storage, diagnostics, package, hygiene
+make lint
+make cov
+```
+
+The suite covers the three dialogs end to end (including the connection log),
+session expiry + repair issue, multi-account entries, cookie persistence and
+permissions, the legacy storage migration, the upload package and the repository
+invariants.
+
+## Before uploading: see the package
+
+```bash
+make upload      # rebuilds release/ from a whitelist
+ls release       # exactly what gets published
+```
+
+`release/` contains only the binding. The builder copies an explicit list of
+paths (`scripts/build-upload.sh`), so a new development file can never ride
+along; `scripts/verify-package.sh` asserts the result (no `tests/`, `devtools/`,
+`MEMORY/`, venv, bytecode, `cookie.txt`).
+
+## Validation without publishing
+
+Every push to a public repository runs hassfest and the HACS action; a failing
+run is visible and, with a tag, creates a public version. Both can be run
+locally against `release/`:
+
+```bash
+make validate          # offline: the same rules, no network, no push
+make validate-docker   # the official images the actions use
+```
+
+`make validate` runs `devtools/validation/validate_repo.py`, which implements
+the hassfest manifest/translation rules and the HACS repository rules for a
+custom integration, plus the credential scan. It is fast enough for a pre-commit
+hook and is what `make publish-check` gates on.
+
+`make validate-docker` runs exactly what GitHub runs:
+
+```bash
+docker run --rm -v "$PWD/release":/github/workspace ghcr.io/home-assistant/hassfest
+docker run --rm -e INPUT_CATEGORY=integration -e INPUT_GITHUB_TOKEN=$GITHUB_TOKEN \
+  -v "$PWD/release":/github/workspace ghcr.io/hacs/action:main
+```
+
+Nothing is pushed and no tag is created, so a failure stays local. The HACS
+image asks the GitHub API about the repository (description, topics, releases),
+so it needs a token; the offline rules cover everything that does not.
+
+## Credentials
+
+The integration stores a starlink.com browser cookie. The rules that keep it out
+of the upload:
+
+- `cookie.txt`, `account_home.html`, `.storage/`, `*.har`, `.env*` are
+  git-ignored, in the repository and in the component directory.
+- `cookie.txt.example` carries placeholders only (`example`/`REDACTED`).
+- `diagnostics.py` redacts the cookie even for the owner - diagnostics get
+  pasted into public issues.
+- `make secrets` scans the working tree, `release/` and **the whole git
+  history** (gitleaks when installed, a built-in scanner otherwise), with rules
+  for `Starlink.Com.Sso`/`Access.*`, GitHub and AWS tokens and private keys.
+  Fake credentials are only tolerated in `devtools/starlink_mock/` and `tests/`.
+- `make hooks` installs a pre-push hook that runs `make publish-check`.
+
+If a cookie ever lands in a commit: rotate it on starlink.com first, then
+rewrite history. Deleting the file is not enough - the blob stays reachable.
+
+## HACS compliance
+
+`make validate` enforces what the HACS default store and hassfest check:
+
+- `manifest.json` has the required keys, a valid `iot_class`, pinned
+  requirements, `codeowners` as `@handles` and a `version` matching
+  `pyproject.toml`.
+- `hacs.json` contains only schema keys.
+- `strings.json` and `translations/en.json` have the same tree and the same
+  placeholders.
+- `brand/icon.png` and `brand/logo.png` exist.
+- No `__pycache__`, `*.pyc`, `cookie.txt` or saved pages in the package.
+
+A release is: bump `manifest.json` **and** `pyproject.toml`, commit, tag the same
+version, `make upload`, upload `release/`.
+
+## Troubleshooting
+
+- **Tests fail with `Lingering timer ... Store._async_schedule_callback_delayed_write`**:
+  the autouse `flush_storage_timers` fixture fires the delayed config-entry
+  write; keep it if you add tests that reload entries.
+- **A flow test returns the initial form with `errors=None`**: use
+  `advance_flow()` from `tests/conftest.py`; calling `async_configure()` again
+  re-enters the step and drops the error it was carrying.
+- **Options flow raises `UnknownFlow`**: it lives in
+  `hass.config_entries.options`, not in `hass.config_entries.flow`.
+- **`uv` resolves Home Assistant 2021.x**: the venv interpreter is too old.

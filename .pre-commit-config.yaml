@@ -1,0 +1,22 @@
+# Local gates only - no hook phones home.
+repos:
+  - repo: local
+    hooks:
+      - id: ruff
+        name: ruff
+        entry: .venv/bin/ruff check --fix
+        language: system
+        types: [python]
+        files: ^(custom_components|tests|devtools)/
+      - id: secret-scan
+        name: credential scan
+        entry: scripts/check-secrets.sh
+        language: system
+        pass_filenames: false
+        always_run: true
+      - id: package-verify
+        name: upload package is clean
+        entry: bash -c './scripts/build-upload.sh release >/dev/null && ./scripts/verify-package.sh release'
+        language: system
+        pass_filenames: false
+        always_run: true

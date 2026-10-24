@@ -14,12 +14,11 @@ import logging
 import os
 import re
 import time
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import httpx
 from google.protobuf.json_format import MessageToDict
-
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 
@@ -36,6 +35,7 @@ from .const import (
     STARLINK_API_URL,
     STARLINK_AUTH_URL,
     STARLINK_DEVICE_TELEMETRY,
+    STARLINK_PORTAL_HOME,
     STARLINK_TELEMETRYAGG_DATA_USAGE,
     STARLINK_WEB_SERVICE_LINES,
     UA,
@@ -87,7 +87,7 @@ def _parse_datetime(value: Any) -> datetime | None:
         parsed = datetime.fromisoformat(value)
     except ValueError:
         return None
-    return parsed if parsed.tzinfo else parsed.replace(tzinfo=timezone.utc)
+    return parsed if parsed.tzinfo else parsed.replace(tzinfo=UTC)
 
 
 def _as_count(value: Any) -> int | None:
@@ -115,7 +115,7 @@ def _payload_shape(node: Any, prefix: str = "") -> list[str]:
             entries.append(f"{path}[] ({len(value)} items)")
             for index, item in enumerate(value[:2]):
                 walk(item, f"{path}[{index}]", depth + 1)
-        elif isinstance(value, bool) or isinstance(value, (int, float)):
+        elif isinstance(value, (bool, int, float)):
             entries.append(f"{path}={value}")
         elif isinstance(value, str):
             entries.append(f"{path}=str[{len(value)}]")
@@ -395,9 +395,7 @@ class StarlinkCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             return False
         try:
             headers = self._session_headers
-            response_home = self._client.get(
-                "https://www.starlink.com/account/home", headers=headers
-            )
+            response_home = self._client.get(STARLINK_PORTAL_HOME, headers=headers)
             response_auth = self._client.get(STARLINK_AUTH_URL, headers=headers)
 
             if {response_home.status_code, response_auth.status_code} & {401, 403}:
@@ -539,7 +537,7 @@ class StarlinkCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                             self.discovered_ids.add(f"Router-{router_id}")
 
         try:
-            response = self._client.get("https://www.starlink.com/account/home", headers=headers)
+            response = self._client.get(STARLINK_PORTAL_HOME, headers=headers)
             if response.status_code == 200:
                 found = set(re.findall(r"Router-[A-Fa-f0-9]{24}", response.text))
                 found.update(re.findall(r"ut[a-f0-9-]{36}", response.text))
@@ -609,7 +607,7 @@ class StarlinkCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 parsed.append((start, end, cycle))
         if not parsed:
             return cycles[-1] if cycles else None
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         for start, end, cycle in parsed:
             if start <= now < end:
                 return cycle
@@ -759,7 +757,7 @@ class StarlinkCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             legend = legends.get(row[0])
             if not legend:
                 continue
-            record = dict(zip(legend, row))
+            record = dict(zip(legend, row, strict=False))
             device_id = record.get("DeviceId")
             if device_id:
                 records[str(device_id)] = record
