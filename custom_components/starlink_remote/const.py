@@ -68,6 +68,19 @@ STARLINK_DEVICE_TELEMETRY = (
 STARLINK_API_URL = "https://www.starlink.com/api/SpaceX.API.Device.Device/Handle"
 #: Session probe: the cookie is considered live while this does not answer 401.
 STARLINK_AUTH_URL = "https://api.starlink.com/auth-rp/auth/user"
+#: Data-usage sources, in the order the coordinator tries them. The first one
+#: is the annotated aggregate the integration has always used; the others are
+#: fallbacks for accounts where it answers with nothing usable.
+USAGE_SOURCE_ANNOTATED = "annotated"
+USAGE_SOURCE_TELEMETRY = "telemetry_bytes"
+USAGE_SOURCE_EXPORT = "data_block_export"
+
+#: Data-block export (CSV). Carries per-block capacity and, on accounts that
+#: use data blocks, the consumed amount; used only as a fallback parser.
+STARLINK_DATA_USAGE_EXPORT = (
+    "https://starlink.com/api/webagg/v1/public/data-usage/export?accountNumber={account}"
+)
+
 #: Portal page the session is primed against and scraped for hardware ids.
 STARLINK_PORTAL_HOME = "https://www.starlink.com/account/home"
 
@@ -95,3 +108,4 @@ if DEV_BASE_URL:  # pragma: no cover - only ever active in a development setup
     STARLINK_API_URL = _dev_url(STARLINK_API_URL)
     STARLINK_AUTH_URL = _dev_url(STARLINK_AUTH_URL)
     STARLINK_PORTAL_HOME = _dev_url(STARLINK_PORTAL_HOME)
+    STARLINK_DATA_USAGE_EXPORT = _dev_url(STARLINK_DATA_USAGE_EXPORT)

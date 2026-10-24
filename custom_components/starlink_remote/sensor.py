@@ -132,6 +132,7 @@ SENSOR_DESCRIPTIONS: tuple[StarlinkSensorEntityDescription, ...] = (
             "usage_limit_gb": d.get(DATA_USAGE, {}).get("limit_gb"),
             "daily_usage_gb": d.get(DATA_USAGE, {}).get("daily_gb"),
             "usage_source": d.get(DATA_USAGE, {}).get("source"),
+            "usage_field": d.get(DATA_USAGE, {}).get("field"),
         },
         dev_types=("global",),
     ),

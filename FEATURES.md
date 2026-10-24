@@ -6,7 +6,7 @@ drift from the code: `make features-check` fails when a feature appears,
 disappears or changes shape without this file and `devtools/features/snapshot.json`
 being regenerated.
 
-Counts: **20 entities**, **3 buttons**, **8 event types**, **17 flow steps**, **8 mock scenarios**.
+Counts: **20 entities**, **3 buttons**, **8 event types**, **17 flow steps**, **10 mock scenarios**.
 
 ## Sensors
 
@@ -89,6 +89,7 @@ Counts: **20 entities**, **3 buttons**, **8 event types**, **17 flow steps**, **
 ## Account data features
 
 - Data usage of the current billing cycle (GB) with cycle window, plan bucket, limit and per-day series.
+- Auto-sensing source: annotated aggregate first, then telemetry byte counters, then the data-block CSV export; the working source is remembered.
 - Zero-total fallback to per-bucket lines, then to the daily series.
 - Router Wi-Fi client counts per band, WAN counters, bypass flag, versions.
 - Dish alerts and outage history; the event platform diffs every poll.
@@ -104,6 +105,8 @@ Counts: **20 entities**, **3 buttons**, **8 event types**, **17 flow steps**, **
 | `disabled` | full | non-OKAY disablement code surfaced as the state |
 | `bypassed_router` | full | router in bypass mode: zero clients, flag set |
 | `zero_usage_total` | full | billing cycle total 0 with per-day usage fallback |
+| `usage_fallback_telemetry` | full | aggregate refuses the account: telemetry byte counters used |
+| `usage_fallback_export` | full | aggregate refuses the account: data-block CSV used |
 | `degraded` | full | outages, alerts and poor link figures |
 
 ## How the features are verified

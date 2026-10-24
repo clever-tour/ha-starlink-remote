@@ -51,7 +51,8 @@ async def test_data_usage_attributes(hass: Any, config_entry: Any) -> None:
     assert state.attributes["plan_bucket"] == "Priority"
     assert state.attributes["usage_limit_gb"] == 50
     assert state.attributes["daily_usage_gb"] == [1.2, 0.8, 2.4, 0.4, 3.1]
-    assert state.attributes["usage_source"] == "totalAmountGB"
+    assert state.attributes["usage_source"] == "annotated"
+    assert state.attributes["usage_field"] == "totalAmountGB"
 
 
 async def test_wifi_client_attributes(hass: Any, config_entry: Any) -> None:

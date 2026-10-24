@@ -352,6 +352,8 @@
     "healthy": "full",
     "no_service_lines": "full",
     "server_error": "full",
+    "usage_fallback_export": "full",
+    "usage_fallback_telemetry": "full",
     "zero_usage_total": "full"
   },
   "scenarios": {
@@ -362,6 +364,8 @@
     "healthy": "steady state: every entity has a value",
     "no_service_lines": "authenticated account without service lines: hardware still found via the portal page",
     "server_error": "upstream 5xx on the APIs: devices known, values unavailable",
+    "usage_fallback_export": "aggregate refuses the account: data-block CSV used",
+    "usage_fallback_telemetry": "aggregate refuses the account: telemetry byte counters used",
     "zero_usage_total": "billing cycle total 0 with per-day usage fallback"
   },
   "storage": {

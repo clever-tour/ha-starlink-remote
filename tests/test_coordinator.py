@@ -12,6 +12,9 @@ from custom_components.starlink_remote.const import (
     DATA_WIFI_CLIENTS,
     DOMAIN,
     ISSUE_SESSION_EXPIRED,
+    USAGE_SOURCE_ANNOTATED,
+    USAGE_SOURCE_EXPORT,
+    USAGE_SOURCE_TELEMETRY,
 )
 from devtools.starlink_mock import Cloud
 
@@ -70,7 +73,8 @@ async def test_account_data_usage(hass: Any, config_entry: Any) -> None:
     assert usage["total_gb"] == 12.34
     assert usage["bucket"] == "Priority"
     assert usage["limit_gb"] == 50
-    assert usage["source"] == "totalAmountGB"
+    assert usage["source"] == USAGE_SOURCE_ANNOTATED
+    assert usage["field"] == "totalAmountGB"
     assert usage["daily_gb"] == [1.2, 0.8, 2.4, 0.4, 3.1]
 
 
@@ -84,7 +88,8 @@ async def test_zero_cycle_total_falls_back_to_the_bucket_lines(
 
     usage = coordinator.data[DATA_USAGE]
     assert usage["total_gb"] == 7.9
-    assert usage["source"] == "dailyData"
+    assert usage["source"] == USAGE_SOURCE_ANNOTATED
+    assert usage["field"] == "dailyData"
 
 
 async def test_bypassed_router_reports_zero_clients(
@@ -120,6 +125,45 @@ async def test_outages_are_counted(hass: Any, config_entry: Any, cloud: Cloud) -
 
     history = coordinator.data[DATA_DEVICES][cloud.terminal_target]["history"]
     assert [row["cause"] for row in history["outages"]] == ["OBSTRUCTED", "NO_SATS"]
+
+
+async def test_usage_falls_back_to_telemetry_counters(
+    hass: Any, config_entry: Any, cloud: Cloud
+) -> None:
+    """When the aggregate refuses, the account byte counters carry the figure."""
+    cloud.apply_scenario("usage_fallback_telemetry")
+    coordinator = _coordinator(hass, config_entry)
+    await _refresh(hass, coordinator)
+
+    usage = coordinator.data[DATA_USAGE]
+    assert usage["total_gb"] == 9.0
+    assert usage["source"] == USAGE_SOURCE_TELEMETRY
+    assert coordinator._usage_source == USAGE_SOURCE_TELEMETRY
+
+
+async def test_usage_falls_back_to_the_data_block_export(
+    hass: Any, config_entry: Any, cloud: Cloud
+) -> None:
+    """The CSV export is the last resort when it carries a consumed column."""
+    cloud.apply_scenario("usage_fallback_export")
+    coordinator = _coordinator(hass, config_entry)
+    await _refresh(hass, coordinator)
+
+    usage = coordinator.data[DATA_USAGE]
+    assert usage["total_gb"] == 4.75
+    assert usage["source"] == USAGE_SOURCE_EXPORT
+
+
+async def test_usage_keeps_the_working_source(
+    hass: Any, config_entry: Any, cloud: Cloud
+) -> None:
+    """Once a source answered, it is asked first on the following polls."""
+    cloud.apply_scenario("usage_fallback_telemetry")
+    coordinator = _coordinator(hass, config_entry)
+    await _refresh(hass, coordinator)
+    await _refresh(hass, coordinator)
+    assert coordinator.data[DATA_USAGE]["total_gb"] == 9.0
+    assert coordinator.data[DATA_USAGE]["source"] == USAGE_SOURCE_TELEMETRY
 
 
 async def test_expired_session_raises_a_repair_and_clears_it_again(

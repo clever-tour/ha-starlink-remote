@@ -33,6 +33,8 @@ SCENARIOS = {
     "disabled": "non-OKAY disablement code surfaced as the state",
     "bypassed_router": "router in bypass mode: zero clients, flag set",
     "zero_usage_total": "billing cycle total 0 with per-day usage fallback",
+    "usage_fallback_telemetry": "aggregate refuses the account: telemetry byte counters used",
+    "usage_fallback_export": "aggregate refuses the account: data-block CSV used",
     "degraded": "outages, alerts and poor link figures",
 }
 
@@ -47,6 +49,8 @@ SCENARIO_EXPECTATIONS = {
     "disabled": "full",
     "bypassed_router": "full",
     "zero_usage_total": "full",
+    "usage_fallback_telemetry": "full",
+    "usage_fallback_export": "full",
     "degraded": "full",
 }
 

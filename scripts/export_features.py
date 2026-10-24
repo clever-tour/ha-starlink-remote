@@ -123,6 +123,7 @@ def render(inventory: dict, strings: dict) -> str:
 
     add("## Account data features\n")
     add("- Data usage of the current billing cycle (GB) with cycle window, plan bucket, limit and per-day series.")
+    add("- Auto-sensing source: annotated aggregate first, then telemetry byte counters, then the data-block CSV export; the working source is remembered.")
     add("- Zero-total fallback to per-bucket lines, then to the daily series.")
     add("- Router Wi-Fi client counts per band, WAN counters, bypass flag, versions.")
     add("- Dish alerts and outage history; the event platform diffs every poll.")

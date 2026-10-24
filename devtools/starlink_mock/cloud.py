@@ -29,6 +29,8 @@ SCENARIOS = (
     "bypassed_router",
     "zero_usage_total",
     "degraded",
+    "usage_fallback_telemetry",
+    "usage_fallback_export",
 )
 
 #: Account number the mock acknowledges (it goes into the config entry id).
@@ -164,6 +166,11 @@ class Cloud:
             # A cycle whose total is zero but whose buckets carry usage: the
             # integration has to fall back to the per-bucket/daily figures.
             self.usage_gb = 0.0
+        elif scenario in ("usage_fallback_telemetry", "usage_fallback_export"):
+            # The annotated aggregate refuses this account; the fallbacks have
+            # to carry the figure (see SCENARIO_USAGE_BYTES below).
+            self.usage_gb = 0.0
+
         elif scenario == "degraded":
             self.dish.ping_ms = 148.0
             self.dish.obstruction = 0.37
@@ -260,6 +267,22 @@ class Cloud:
             }
         }
 
+    def _export_response(self) -> tuple[int, dict[str, str], bytes]:
+        """Return the data-block CSV export.
+
+        The consumed column only exists for the export scenario: the real file
+        carries capacity columns for most accounts.
+        """
+        if self.scenario != "usage_fallback_export":
+            body = "AccountNumber,DataBlockType,TotalBlockCapacityGB\n"
+            return 200, {"content-type": "text/csv"}, body.encode()
+        body = (
+            "AccountNumber,DataBlockType,UsageGB,TotalBlockCapacityGB\n"
+            f"{self.account_number},priority,3.5,50\n"
+            f"{self.account_number},priority,1.25,50\n"
+        )
+        return 200, {"content-type": "text/csv"}, body.encode()
+
     def telemetry(self) -> dict[str, Any]:
         """Return the account telemetry snapshot (router client counts)."""
         columns = [
@@ -290,12 +313,33 @@ class Cloud:
             self.router.software,
             list(self.router.alerts),
         ]
-        return {
+        payload: dict[str, Any] = {
             "data": {
                 "columnNamesByDeviceType": {"Router": columns},
                 "values": [row],
             }
         }
+        if self.scenario == "usage_fallback_telemetry":
+            # Account-level byte counters, the second data-usage source.
+            payload["data"]["columnNamesByDeviceType"]["Data"] = [
+                "DeviceType",
+                "DeviceId",
+                "BillingDayOfMonth",
+                "DownlinkBytes",
+                "UplinkBytes",
+                "ProductId",
+            ]
+            payload["data"]["values"].append(
+                [
+                    "Data",
+                    f"ACC-{self.account_number}",
+                    12,
+                    8 * 1024**3,
+                    1024**3,
+                    "residential",
+                ]
+            )
+        return payload
 
     # -- routing -----------------------------------------------------------
 
@@ -341,7 +385,11 @@ class Cloud:
             return _json_response(200, {"authenticated": True, "user": "mock-user"})
         if route == "service_lines":
             return _json_response(200, self.service_lines())
+        if route == "usage_export":
+            return self._export_response()
         if route == "data_usage":
+            if self.scenario in ("usage_fallback_telemetry", "usage_fallback_export"):
+                return _json_response(404, {"error": "not_found"})
             return _json_response(200, self.data_usage())
         if route == "telemetry":
             return _json_response(200, self.telemetry())
@@ -428,6 +476,8 @@ def _route(path: str) -> str:
         return "portal"
     if "auth-rp/auth/user" in path:
         return "auth"
+    if "data-usage/export" in path:
+        return "usage_export"
     if "webagg/v2/accounts/service-lines" in path:
         return "service_lines"
     if "telemetryagg/" in path and "data-usage" in path:

@@ -10,6 +10,8 @@ per-device gRPC polls do not expose on api_version 129.
 """
 from __future__ import annotations
 
+import csv
+import io
 import logging
 import os
 import re
@@ -34,11 +36,15 @@ from .const import (
     DOMAIN,
     STARLINK_API_URL,
     STARLINK_AUTH_URL,
+    STARLINK_DATA_USAGE_EXPORT,
     STARLINK_DEVICE_TELEMETRY,
     STARLINK_PORTAL_HOME,
     STARLINK_TELEMETRYAGG_DATA_USAGE,
     STARLINK_WEB_SERVICE_LINES,
     UA,
+    USAGE_SOURCE_ANNOTATED,
+    USAGE_SOURCE_EXPORT,
+    USAGE_SOURCE_TELEMETRY,
 )
 from .spacex.api.device.device_pb2 import (
     GetHistoryRequest,
@@ -281,6 +287,8 @@ class StarlinkCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         # Last successfully read account data usage: the figure is a monthly
         # counter, so it is kept when a poll cannot read it (see the update loop).
         self._last_usage: dict[str, Any] | None = None
+        # Which source last produced a usable figure (see _account_data_usage).
+        self._usage_source: str | None = None
 
         # Error tracking: how long the account API has been rejecting the
         # session, and whether that was already reported to the user.
@@ -628,8 +636,12 @@ class StarlinkCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         # taking the last element would depend on the order the API happens to use.
         return max(parsed, key=lambda item: item[0])[2]
 
-    def _account_data_usage(self) -> dict[str, Any] | None:
-        """Return the data usage of the current billing cycle (SyncWorker).
+    def _usage_from_annotated(self) -> dict[str, Any] | None:
+        """Read the billing-cycle total from the annotated aggregate.
+
+        This is the source the integration has always used: one entry per
+        billing cycle for one service line, with a total, the plan buckets
+        and a per-day series.
 
         The figure the Starlink app shows under "Data usage" is an account
         value: the annotated aggregate answers with one entry per billing cycle,
@@ -717,13 +729,150 @@ class StarlinkCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         )
         return {
             "total_gb": round(total, 3),
-            "source": source,
+            "source": USAGE_SOURCE_ANNOTATED,
+            "field": source,
             "limit_gb": round(limit, 3) if limit else None,
             "bucket": bucket,
             "cycle_start": cycle.get("startDate"),
             "cycle_end": cycle.get("endDate"),
             "daily_gb": daily,
         }
+
+    def _usage_from_telemetry(
+        self, telemetry: dict[str, dict[str, Any]] | None
+    ) -> dict[str, Any] | None:
+        """Read the account byte counters out of the telemetry snapshot.
+
+        The snapshot carries a per-account row (device type ``d``) with
+        ``DownlinkBytes``/``UplinkBytes`` and the billing day. It is the only
+        cloud figure available when the aggregate refuses an account, so it is
+        the second source in the chain.
+        """
+        if not telemetry:
+            return None
+        for record in telemetry.values():
+            downlink = _as_number(record.get("DownlinkBytes"))
+            uplink = _as_number(record.get("UplinkBytes"))
+            if downlink is None and uplink is None:
+                continue
+            total_bytes = (downlink or 0.0) + (uplink or 0.0)
+            if total_bytes <= 0:
+                continue
+            billing_day = record.get("BillingDayOfMonth")
+            _LOGGER.debug(
+                "Data usage: %.3f GB from the telemetry byte counters (billing day %s)",
+                total_bytes / 1024**3,
+                billing_day,
+            )
+            return {
+                "total_gb": round(total_bytes / 1024**3, 3),
+                "source": USAGE_SOURCE_TELEMETRY,
+                "field": "DownlinkBytes+UplinkBytes",
+                "limit_gb": None,
+                "bucket": record.get("ProductId"),
+                "cycle_start": None,
+                "cycle_end": None,
+                "daily_gb": [],
+            }
+        return None
+
+    def _usage_from_export(self) -> dict[str, Any] | None:
+        """Read consumed data blocks from the CSV export, when it has them.
+
+        The export is a per-block table. Its exact columns vary by account, so
+        the parser looks for a header that names a consumed amount in GB and
+        ignores capacity/limit columns; no such column means no figure.
+        """
+        ids = self._service_line_ids()
+        if not self._client or ids is None:
+            return None
+        account, _ = ids
+
+        try:
+            response = self._client.get(
+                STARLINK_DATA_USAGE_EXPORT.format(account=account),
+                headers={**self._session_headers, "accept": "text/csv"},
+            )
+        except httpx.HTTPError as err:
+            _LOGGER.debug("Data-usage export failed: %s", err, exc_info=True)
+            return None
+        if response.status_code != 200 or not response.text.strip():
+            _LOGGER.debug("Data-usage export returned HTTP %s", response.status_code)
+            return None
+
+        rows = list(csv.reader(io.StringIO(response.text)))
+        if len(rows) < 2:
+            return None
+        header = [column.strip().lower() for column in rows[0]]
+        index = None
+        for position, column in enumerate(header):
+            if any(word in column for word in ("capacity", "limit", "remaining", "total")):
+                continue
+            if "gb" in column and any(word in column for word in ("used", "consumed", "usage")):
+                index = position
+                break
+        if index is None:
+            _LOGGER.debug("Data-usage export has no consumed-GB column: %s", header)
+            return None
+
+        total = 0.0
+        seen = False
+        for row in rows[1:]:
+            if index >= len(row):
+                continue
+            number = _as_number(row[index])
+            if number is None or number < 0:
+                continue
+            total += number
+            seen = True
+        if not seen:
+            return None
+        _LOGGER.debug("Data usage: %.3f GB from the data-block export", total)
+        return {
+            "total_gb": round(total, 3),
+            "source": USAGE_SOURCE_EXPORT,
+            "field": header[index],
+            "limit_gb": None,
+            "bucket": None,
+            "cycle_start": None,
+            "cycle_end": None,
+            "daily_gb": [],
+        }
+
+    def _account_data_usage(
+        self, telemetry: dict[str, dict[str, Any]] | None = None
+    ) -> dict[str, Any] | None:
+        """Return the data usage from the first source that answers (SyncWorker).
+
+        The annotated aggregate stays first and keeps working exactly as
+        before; the telemetry counters and the data-block export are only
+        consulted when it returns nothing usable. The source that answered is
+        remembered and tried first on the next poll, so an account does not pay
+        for two failing requests every cycle.
+        """
+        readers = [
+            (USAGE_SOURCE_ANNOTATED, self._usage_from_annotated),
+            (USAGE_SOURCE_TELEMETRY, lambda: self._usage_from_telemetry(telemetry)),
+            (USAGE_SOURCE_EXPORT, self._usage_from_export),
+        ]
+        if self._usage_source:
+            readers.sort(key=lambda item: item[0] != self._usage_source)
+
+        for name, reader in readers:
+            try:
+                usage = reader()
+            except Exception as err:  # one source must not break the poll
+                _LOGGER.debug("Data-usage source %s failed: %s", name, err, exc_info=True)
+                continue
+            if usage is None or usage.get("total_gb") is None:
+                continue
+            if name != self._usage_source:
+                _LOGGER.info("Data usage is read from the %s source", name)
+                self._usage_source = name
+            return usage
+
+        _LOGGER.debug("No data-usage source answered this poll")
+        return None
 
     def _cloud_telemetry(self) -> dict[str, dict[str, Any]]:
         """Return the account telemetry snapshot, keyed by reported device id.
@@ -902,17 +1051,18 @@ class StarlinkCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 # repair issue instead.
                 _LOGGER.debug("Poll failed for %s: %s", target_id, err)
 
-        # Account-wide figures, both read from the account APIs: the data usage
-        # of the current billing cycle, and the Wi-Fi client counts the routers
-        # report to the telemetry snapshot. A router whose gRPC status response
-        # delivered a real client list keeps that list.
-        usage = self._account_data_usage()
+        # Account-wide figures, both read from the account APIs: the Wi-Fi
+        # client counts the routers report to the telemetry snapshot, and the
+        # data usage of the current billing cycle. The snapshot is read first
+        # because it is also a data-usage source.
+        telemetry = self._cloud_telemetry()
+
+        usage = self._account_data_usage(telemetry)
         if usage is not None:
             self._last_usage = usage
         if self._last_usage is not None:
             data[DATA_USAGE] = self._last_usage
 
-        telemetry = self._cloud_telemetry()
         if telemetry:
             for target_id, device_data in data[DATA_DEVICES].items():
                 if device_data.get("type") != "router":
