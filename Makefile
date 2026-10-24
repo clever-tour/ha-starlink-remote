@@ -5,7 +5,7 @@ VENV := .venv
 PY := $(VENV)/bin/python
 PYTEST := $(PY) -m pytest
 
-.PHONY: help install test cov lint fmt typecheck features features-check mock upload validate validate-docker secrets publish-check clean hooks live-check live-states live-diagnostics live-features live-cookie live-reload live-test
+.PHONY: help install test cov lint fmt typecheck features features-check mock upload validate validate-docker secrets publish-check clean hooks deploy-local live-check live-states live-diagnostics live-features live-cookie live-reload live-test
 
 help: ## Show this help
 	@grep -hE '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-16s\033[0m %s\n", $$1, $$2}'
@@ -60,6 +60,9 @@ features-check: ## Fail when a feature changed without the snapshot being update
 
 live-features: ## Compare the test instance against the feature contract
 	./scripts/live.sh features
+
+deploy-local: ## Copy the binding into the test HA mount (history-safe)
+	./scripts/deploy-local.sh
 
 upload: ## Build release/ - the exact set of files uploaded to GitHub
 	./scripts/build-upload.sh release
