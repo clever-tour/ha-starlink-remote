@@ -83,6 +83,80 @@ def cmd_states(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_features(args: argparse.Namespace) -> int:
+    """Compare the running instance against the feature contract."""
+    client = _client(args)
+    entries = client.entries_for(DOMAIN)
+    if not entries:
+        print("no Starlink Remote config entry on this instance")
+        print("(the contract is in FEATURES.md; `make live-features --strict` once installed)")
+        return 0
+
+    from devtools.features import load_snapshot
+
+    snapshot = load_snapshot()
+    states = client.starlink_states(DOMAIN)
+
+    def key_of(entity_id: str) -> tuple[str, str] | None:
+        platform = entity_id.split(".", 1)[0]
+        matches = sorted(
+            (
+                item
+                for item in snapshot["entities"]
+                if item["platform"] == platform and entity_id.endswith(f"_{item['key']}")
+            ),
+            key=lambda item: len(item["key"]),
+            reverse=True,
+        )
+        return (platform, matches[0]["key"]) if matches else None
+
+    seen: dict[tuple[str, str], int] = {}
+    unknown: list[str] = []
+    extras: list[str] = []
+    for state in states:
+        key = key_of(state["entity_id"])
+        if key is None:
+            extras.append(state["entity_id"])
+            continue
+        seen[key] = seen.get(key, 0) + 1
+        if state["entity_id"].split(".", 1)[0] in ("sensor", "binary_sensor") and state["state"] in (
+            "unknown",
+            "unavailable",
+        ):
+            unknown.append(f"{state['entity_id']}={state['state']}")
+
+    expected = {
+        (item["platform"], item["key"])
+        for item in snapshot["entities"]
+        if item["dev_types"] != ["global"]
+    }
+    missing = sorted(expected - set(seen))
+    optional = {
+        (item["platform"], item["key"])
+        for item in snapshot["entities"]
+        if item["dev_types"] == ["global"]
+    }
+    missing_optional = sorted(optional - set(seen))
+
+    print(f"entry          : {entries[0].get('title')} ({entries[0].get('state')})")
+    print(f"entities       : {len(states)}")
+    print(f"missing        : {len(missing)}")
+    for platform, key in missing:
+        print(f"  - {platform}.{key}")
+    if missing_optional:
+        print(f"missing global : {[f'{p}.{k}' for p, k in missing_optional]}")
+    print(f"unexpected     : {len(extras)}")
+    for entity_id in extras:
+        print(f"  - {entity_id}")
+    print(f"unknown        : {len(unknown)}")
+    for item in unknown:
+        print(f"  - {item}")
+
+    if args.strict and (missing or extras or unknown):
+        return 1
+    return 0
+
+
 def cmd_diagnostics(args: argparse.Namespace) -> int:
     """Download diagnostics and prove the credential is not in them."""
     client = _client(args)
@@ -229,6 +303,10 @@ def main(argv: list[str] | None = None) -> int:
     states = sub.add_parser("states", help="integration entities")
     states.add_argument("filter", nargs="?", help="only entity ids containing this")
     states.set_defaults(func=cmd_states)
+
+    features = sub.add_parser("features", help="compare the instance against the feature contract")
+    features.add_argument("--strict", action="store_true", help="fail on missing/unknown/extra entities")
+    features.set_defaults(func=cmd_features)
 
     diagnostics = sub.add_parser("diagnostics", help="download and check diagnostics")
     diagnostics.add_argument("entry_id", nargs="?")

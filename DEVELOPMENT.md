@@ -51,6 +51,32 @@ with `POST /__scenario`, nudge a value with `POST /__mutate`
 `docker compose -f docker-compose.dev.yml up` runs the real Home Assistant
 against the same mock on port 8123.
 
+## Feature contract
+
+`FEATURES.md` is the researched feature list: every sensor, binary sensor,
+button, event type, flow step, storage file and mock scenario, with units,
+device classes and categories. It is generated from the integration's own
+entity descriptions, so it cannot disagree with the code.
+
+```bash
+make features        # regenerate FEATURES.md + devtools/features/snapshot.json
+make features-check  # fail when a feature appeared, vanished or changed shape
+make live-features   # compare a running instance against the contract
+```
+
+`features-check` runs in `make publish-check` and in CI, so an iteration that
+drops or re-shapes a feature fails before anything is uploaded. The same
+snapshot drives `tests/test_feature_contract.py`, which also asserts that
+Home Assistant creates exactly the contracted entities, that buttons send
+their documented protobuf request, and that no data-bearing scenario exposes a
+subset of the entity set.
+
+`make live-features` is informational until the test instance has an entry;
+with `--strict` it fails on missing entities, unexpected entities or
+`unknown`/`unavailable` sensor states - the check to run once the cookie is in
+place. Button and event entities have no state until pressed or fired, which is
+Home Assistant semantics, not a defect.
+
 ## What is verified
 
 ```bash

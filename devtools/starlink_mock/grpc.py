@@ -80,6 +80,8 @@ def dish_status(
             disablement_code=disablement_code,
             alerts=dish_pb2.DishAlerts(**(alerts or {})),
             stow_requested=stow_requested,
+            gps_stats=dish_pb2.DishGpsStats(gps_valid=True, gps_sats=14),
+            is_snr_above_noise_floor=True,
         )
     )
     return frame(response)

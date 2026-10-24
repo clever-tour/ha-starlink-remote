@@ -5,7 +5,7 @@ VENV := .venv
 PY := $(VENV)/bin/python
 PYTEST := $(PY) -m pytest
 
-.PHONY: help install test cov lint fmt typecheck mock upload validate validate-docker secrets publish-check clean hooks live-check live-states live-diagnostics live-cookie live-reload live-test
+.PHONY: help install test cov lint fmt typecheck features features-check mock upload validate validate-docker secrets publish-check clean hooks live-check live-states live-diagnostics live-features live-cookie live-reload live-test
 
 help: ## Show this help
 	@grep -hE '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-16s\033[0m %s\n", $$1, $$2}'
@@ -52,6 +52,15 @@ live-test: ## Run the live tests against the test instance
 mock: ## Serve the mock Starlink cloud on :8787
 	$(PY) -m devtools.starlink_mock --port 8787 --verbose
 
+features: ## Regenerate FEATURES.md and the feature snapshot from the code
+	$(PY) scripts/export_features.py --write
+
+features-check: ## Fail when a feature changed without the snapshot being updated
+	$(PY) scripts/export_features.py --check
+
+live-features: ## Compare the test instance against the feature contract
+	./scripts/live.sh features
+
 upload: ## Build release/ - the exact set of files uploaded to GitHub
 	./scripts/build-upload.sh release
 
@@ -64,7 +73,7 @@ validate-docker: ## Run the official hassfest + HACS action images locally
 secrets: ## Scan the tree, the package and the git history for credentials
 	./scripts/check-secrets.sh
 
-publish-check: lint secrets test upload validate ## Everything to run before a push
+publish-check: lint secrets test features-check upload validate ## Everything to run before a push
 	@echo 'Ready to publish: release/ is the exact upload set.'
 
 hooks: ## Install the git hooks: pre-push gate + keep release/ current

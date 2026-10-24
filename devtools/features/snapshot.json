@@ -1,0 +1,374 @@
+{
+  "buttons": [
+    {
+      "dev_types": [
+        "dish",
+        "router"
+      ],
+      "key": "reboot",
+      "request_field": "reboot",
+      "request_type": "RebootRequest"
+    },
+    {
+      "dev_types": [
+        "dish"
+      ],
+      "key": "stow",
+      "request_field": "dish_stow",
+      "request_type": "DishStowRequest"
+    },
+    {
+      "dev_types": [
+        "dish"
+      ],
+      "key": "unstow",
+      "request_field": "dish_stow",
+      "request_type": "DishStowRequest"
+    }
+  ],
+  "diagnostics_keys": [
+    "entry",
+    "coordinator",
+    "data_usage",
+    "devices"
+  ],
+  "entities": [
+    {
+      "dev_types": [
+        "dish",
+        "router"
+      ],
+      "device_class": "connectivity",
+      "entity_category": null,
+      "icon": null,
+      "key": "connected",
+      "platform": "binary_sensor",
+      "state_class": null,
+      "translation_key": "connected",
+      "unit": null
+    },
+    {
+      "dev_types": [
+        "dish"
+      ],
+      "device_class": null,
+      "entity_category": "diagnostic",
+      "icon": null,
+      "key": "gps_valid",
+      "platform": "binary_sensor",
+      "state_class": null,
+      "translation_key": "gps_valid",
+      "unit": null
+    },
+    {
+      "dev_types": [
+        "dish"
+      ],
+      "device_class": null,
+      "entity_category": "diagnostic",
+      "icon": null,
+      "key": "snr_ok",
+      "platform": "binary_sensor",
+      "state_class": null,
+      "translation_key": "snr_ok",
+      "unit": null
+    },
+    {
+      "dev_types": [
+        "dish",
+        "router"
+      ],
+      "device_class": null,
+      "entity_category": null,
+      "icon": "mdi:restart",
+      "key": "reboot",
+      "platform": "button",
+      "state_class": null,
+      "translation_key": "reboot",
+      "unit": null
+    },
+    {
+      "dev_types": [
+        "dish"
+      ],
+      "device_class": null,
+      "entity_category": null,
+      "icon": "mdi:arrow-down-box",
+      "key": "stow",
+      "platform": "button",
+      "state_class": null,
+      "translation_key": "stow",
+      "unit": null
+    },
+    {
+      "dev_types": [
+        "dish"
+      ],
+      "device_class": null,
+      "entity_category": null,
+      "icon": "mdi:arrow-up-box",
+      "key": "unstow",
+      "platform": "button",
+      "state_class": null,
+      "translation_key": "unstow",
+      "unit": null
+    },
+    {
+      "dev_types": [
+        "dish",
+        "router"
+      ],
+      "device_class": null,
+      "entity_category": null,
+      "icon": "mdi:timeline-clock-outline",
+      "key": "events",
+      "platform": "event",
+      "state_class": null,
+      "translation_key": "events",
+      "unit": null
+    },
+    {
+      "dev_types": [
+        "dish"
+      ],
+      "device_class": null,
+      "entity_category": "diagnostic",
+      "icon": null,
+      "key": "bootcount",
+      "platform": "sensor",
+      "state_class": "total_increasing",
+      "translation_key": "bootcount",
+      "unit": null
+    },
+    {
+      "dev_types": [
+        "dish"
+      ],
+      "device_class": null,
+      "entity_category": "diagnostic",
+      "icon": null,
+      "key": "boresight_azimuth",
+      "platform": "sensor",
+      "state_class": "measurement",
+      "translation_key": "boresight_azimuth",
+      "unit": "\u00b0"
+    },
+    {
+      "dev_types": [
+        "global"
+      ],
+      "device_class": "data_size",
+      "entity_category": null,
+      "icon": null,
+      "key": "data_usage_total",
+      "platform": "sensor",
+      "state_class": "total_increasing",
+      "translation_key": "data_usage_total",
+      "unit": "GB"
+    },
+    {
+      "dev_types": [
+        "dish"
+      ],
+      "device_class": "data_rate",
+      "entity_category": null,
+      "icon": null,
+      "key": "downlink_throughput",
+      "platform": "sensor",
+      "state_class": "measurement",
+      "translation_key": "downlink_throughput",
+      "unit": "Mbit/s"
+    },
+    {
+      "dev_types": [
+        "dish"
+      ],
+      "device_class": null,
+      "entity_category": null,
+      "icon": null,
+      "key": "obstruction_fraction",
+      "platform": "sensor",
+      "state_class": "measurement",
+      "translation_key": "obstruction_fraction",
+      "unit": "%"
+    },
+    {
+      "dev_types": [
+        "dish"
+      ],
+      "device_class": "duration",
+      "entity_category": null,
+      "icon": null,
+      "key": "ping_latency",
+      "platform": "sensor",
+      "state_class": "measurement",
+      "translation_key": "ping_latency",
+      "unit": "ms"
+    },
+    {
+      "dev_types": [
+        "dish"
+      ],
+      "device_class": null,
+      "entity_category": "diagnostic",
+      "icon": null,
+      "key": "searching_events",
+      "platform": "sensor",
+      "state_class": "measurement",
+      "translation_key": "searching_events",
+      "unit": null
+    },
+    {
+      "dev_types": [
+        "dish",
+        "router"
+      ],
+      "device_class": null,
+      "entity_category": null,
+      "icon": null,
+      "key": "state",
+      "platform": "sensor",
+      "state_class": null,
+      "translation_key": "state",
+      "unit": null
+    },
+    {
+      "dev_types": [
+        "dish"
+      ],
+      "device_class": null,
+      "entity_category": "diagnostic",
+      "icon": null,
+      "key": "tilt_angle",
+      "platform": "sensor",
+      "state_class": "measurement",
+      "translation_key": "tilt_angle",
+      "unit": "\u00b0"
+    },
+    {
+      "dev_types": [
+        "dish"
+      ],
+      "device_class": null,
+      "entity_category": "diagnostic",
+      "icon": null,
+      "key": "total_outages",
+      "platform": "sensor",
+      "state_class": "measurement",
+      "translation_key": "total_outages",
+      "unit": null
+    },
+    {
+      "dev_types": [
+        "dish"
+      ],
+      "device_class": "data_rate",
+      "entity_category": null,
+      "icon": null,
+      "key": "uplink_throughput",
+      "platform": "sensor",
+      "state_class": "measurement",
+      "translation_key": "uplink_throughput",
+      "unit": "Mbit/s"
+    },
+    {
+      "dev_types": [
+        "dish",
+        "router"
+      ],
+      "device_class": null,
+      "entity_category": "diagnostic",
+      "icon": null,
+      "key": "uptime",
+      "platform": "sensor",
+      "state_class": "total_increasing",
+      "translation_key": "uptime",
+      "unit": "h"
+    },
+    {
+      "dev_types": [
+        "router"
+      ],
+      "device_class": null,
+      "entity_category": null,
+      "icon": "mdi:wifi",
+      "key": "wifi_clients",
+      "platform": "sensor",
+      "state_class": "measurement",
+      "translation_key": "wifi_clients",
+      "unit": null
+    }
+  ],
+  "event_meanings": {
+    "alert": "a thermal/hardware/account alert turned on",
+    "clients_changed": "Wi-Fi client count changed",
+    "obstructed": "an obstruction outage appeared in the dish history",
+    "outage": "any other outage cause",
+    "rebooted": "boot counter increased, or uptime went backwards",
+    "searching": "a searching outage appeared in the dish history",
+    "state_changed": "the CONNECTED/disablement state changed",
+    "update_state_changed": "software update state transition (router failures land here)"
+  },
+  "event_types": [
+    "alert",
+    "clients_changed",
+    "obstructed",
+    "outage",
+    "rebooted",
+    "searching",
+    "state_changed",
+    "update_state_changed"
+  ],
+  "flows": {
+    "config": [
+      "confirm",
+      "connect",
+      "failed",
+      "reauth",
+      "reauth_confirm",
+      "reauth_done",
+      "user"
+    ],
+    "options": [
+      "confirm",
+      "connect",
+      "failed",
+      "init",
+      "user"
+    ],
+    "repair": [
+      "confirm",
+      "connect",
+      "failed",
+      "init",
+      "user"
+    ]
+  },
+  "scenario_expectations": {
+    "bypassed_router": "full",
+    "degraded": "full",
+    "disabled": "full",
+    "expired": "none",
+    "healthy": "full",
+    "no_service_lines": "full",
+    "server_error": "full",
+    "zero_usage_total": "full"
+  },
+  "scenarios": {
+    "bypassed_router": "router in bypass mode: zero clients, flag set",
+    "degraded": "outages, alerts and poor link figures",
+    "disabled": "non-OKAY disablement code surfaced as the state",
+    "expired": "session refused: repair issue + notification paths",
+    "healthy": "steady state: every entity has a value",
+    "no_service_lines": "authenticated account without service lines: hardware still found via the portal page",
+    "server_error": "upstream 5xx on the APIs: devices known, values unavailable",
+    "zero_usage_total": "billing cycle total 0 with per-day usage fallback"
+  },
+  "storage": {
+    "dir": "starlink-remote-cookie-storage",
+    "files": [
+      "cookie.txt",
+      "history_persistence.json"
+    ]
+  }
+}

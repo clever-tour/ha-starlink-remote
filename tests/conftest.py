@@ -80,21 +80,27 @@ def starlink(cloud: Cloud) -> Iterator[Cloud]:
         yield routed
 
 
-@pytest.fixture
-async def config_entry(
-    hass: Any, starlink: Cloud
-) -> AsyncIterator[MockConfigEntry]:
-    """Return a set-up config entry (and a running coordinator)."""
+async def setup_entry(hass: Any, entry_id: str | None = None) -> MockConfigEntry:
+    """Add and set up a config entry, returning it."""
     entry = MockConfigEntry(
         domain=DOMAIN,
         title=ENTRY_TITLE,
         data={CONF_COOKIE: VALID_COOKIE},
-        unique_id=ACCOUNT_NUMBER,
+        unique_id=ACCOUNT_NUMBER if entry_id is None else f"{ACCOUNT_NUMBER}-{entry_id}",
         version=3,
     )
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
+    return entry
+
+
+@pytest.fixture
+async def config_entry(
+    hass: Any, starlink: Cloud
+) -> AsyncIterator[MockConfigEntry]:
+    """Return a set-up config entry (and a running coordinator)."""
+    entry = await setup_entry(hass)
     yield entry
     # Unload before the routing fixture closes, so no poll fires against the
     # real network during teardown.
