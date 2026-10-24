@@ -9,8 +9,14 @@ from __future__ import annotations
 
 from typing import Any
 
-from custom_components.starlink_remote.spacex.api.device import device_pb2, dish_pb2, wifi_pb2
+from custom_components.starlink_remote.spacex.api.device import (
+    device_pb2,
+    dish_pb2,
+    wifi_pb2,
+    wifi_util_pb2,
+)
 from custom_components.starlink_remote.spacex.api.device.common_pb2 import DeviceInfo, DeviceState
+from custom_components.starlink_remote.spacex.api.device.wifi_util_pb2 import PoeStats
 
 #: Service name the integration posts to, also used to recognise the request.
 GRPC_PATH = "/api/SpaceX.API.Device.Device/Handle"
@@ -118,6 +124,7 @@ def wifi_status(
     uptime_s: int = 172800,
     ping_ms: float = 34.0,
     clients: list[dict[str, Any]] | None = None,
+    poe_power: float | None = None,
 ) -> bytes:
     """Return a framed ``wifi_get_status`` response.
 
@@ -131,6 +138,11 @@ def wifi_status(
             device_state=DeviceState(uptime_s=uptime_s),
             pop_ping_latency_ms=ping_ms,
             pop_ping_drop_rate=0.0,
+            poe_stats=(
+                PoeStats(poe_state=wifi_util_pb2.POE_STATE_ON, poe_power=poe_power)
+                if poe_power is not None
+                else PoeStats()
+            ),
             clients=[
                 wifi_pb2.WifiClient(
                     name=row.get("name", "device"),

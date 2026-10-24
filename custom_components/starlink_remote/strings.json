@@ -192,6 +192,9 @@
       },
       "last_event": {
         "name": "Last Event"
+      },
+      "power": {
+        "name": "Power"
       }
     },
     "binary_sensor": {

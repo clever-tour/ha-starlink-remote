@@ -27,6 +27,7 @@ from homeassistant.const import (
     PERCENTAGE,
     UnitOfDataRate,
     UnitOfInformation,
+    UnitOfPower,
     UnitOfTime,
 )
 from homeassistant.core import HomeAssistant, callback
@@ -54,6 +55,10 @@ class StarlinkSensorEntityDescription(SensorEntityDescription):
     #: Device types the sensor is created for, or ("global",) for account-wide
     #: sensors which are created once per config entry.
     dev_types: tuple[str, ...] = ()
+    #: Only create the entity when the device actually reports a value. Used for
+    #: fields that exist on newer hardware but not on every dish/router, so the
+    #: entity never sits at `unknown` for the whole lifetime of an entry.
+    optional: bool = False
 
 
 
@@ -278,6 +283,19 @@ SENSOR_DESCRIPTIONS: tuple[StarlinkSensorEntityDescription, ...] = (
         value_fn=lambda d: None,
         dev_types=("dish", "router"),
     ),
+    # Router only, and only when the router powers the dish over PoE (not in
+    # bypass mode, where the PoE stats are absent).
+    StarlinkSensorEntityDescription(
+        key="power",
+        translation_key="power",
+        native_unit_of_measurement=UnitOfPower.WATT,
+        device_class=SensorDeviceClass.POWER,
+        state_class=SensorStateClass.MEASUREMENT,
+        icon="mdi:flash",
+        value_fn=lambda d: (d.get("status", {}).get("poe_stats", {}) or {}).get("poe_power"),
+        optional=True,
+        dev_types=("router",),
+    ),
     # Router only.
     StarlinkSensorEntityDescription(
         key="wifi_clients",
@@ -315,6 +333,10 @@ async def async_setup_entry(
         dev_type = dev_data.get("type")
         for desc in SENSOR_DESCRIPTIONS:
             if dev_type not in desc.dev_types:
+                continue
+            if desc.optional and desc.value_fn(dev_data) is None:
+                # The hardware does not report this field; an entity that is
+                # permanently `unknown` is worse than no entity.
                 continue
             if desc.key == "last_event":
                 entities.append(StarlinkLastEventSensor(coordinator, desc, target_id))

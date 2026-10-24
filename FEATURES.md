@@ -6,7 +6,7 @@ drift from the code: `make features-check` fails when a feature appears,
 disappears or changes shape without this file and `devtools/features/snapshot.json`
 being regenerated.
 
-Counts: **19 entities**, **1 buttons**, **8 event types**, **17 flow steps**, **11 mock scenarios**.
+Counts: **20 entities**, **1 buttons**, **8 event types**, **17 flow steps**, **12 mock scenarios**.
 
 ## Sensors
 
@@ -19,6 +19,7 @@ Counts: **19 entities**, **1 buttons**, **8 event types**, **17 flow steps**, **
 | Last Event `last_event` | dish, router | - | - | - | diagnostic |
 | Obstruction Fraction `obstruction_fraction` | dish | % | - | measurement | - |
 | Ping Latency `ping_latency` | dish | ms | duration | measurement | - |
+| Power `power` | router | W | power | measurement | - |
 | Searching Events `searching_events` | dish | - | - | measurement | diagnostic |
 | State `state` | dish, router | - | - | - | - |
 | Tilt Angle `tilt_angle` | dish | ° | - | measurement | diagnostic |
@@ -106,6 +107,7 @@ Counts: **19 entities**, **1 buttons**, **8 event types**, **17 flow steps**, **
 | `usage_fallback_telemetry` | full | aggregate refuses the account: telemetry byte counters used |
 | `usage_fallback_export` | full | aggregate refuses the account: data-block CSV used |
 | `multi_service_line` | full | two service lines: usage summed across both |
+| `router_power` | full | router reports PoE power draw (non-bypassed kit) |
 | `degraded` | full | outages, alerts and poor link figures |
 
 ## How the features are verified

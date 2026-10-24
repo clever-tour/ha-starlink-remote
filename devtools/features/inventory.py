@@ -36,6 +36,7 @@ SCENARIOS = {
     "usage_fallback_telemetry": "aggregate refuses the account: telemetry byte counters used",
     "usage_fallback_export": "aggregate refuses the account: data-block CSV used",
     "multi_service_line": "two service lines: usage summed across both",
+    "router_power": "router reports PoE power draw (non-bypassed kit)",
     "degraded": "outages, alerts and poor link figures",
 }
 
@@ -53,6 +54,7 @@ SCENARIO_EXPECTATIONS = {
     "usage_fallback_telemetry": "full",
     "usage_fallback_export": "full",
     "multi_service_line": "full",
+    "router_power": "full",
     "degraded": "full",
 }
 
@@ -76,6 +78,7 @@ def _desc(platform: str, description: Any) -> dict[str, Any]:
         "state_class": str(getattr(description, "state_class", None) or "") or None,
         "entity_category": str(getattr(description, "entity_category", None) or "") or None,
         "icon": getattr(description, "icon", None),
+        "optional": bool(getattr(description, "optional", False)),
     }
 
 

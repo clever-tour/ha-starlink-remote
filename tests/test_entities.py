@@ -7,6 +7,7 @@ from typing import Any
 import pytest
 
 from custom_components.starlink_remote.const import CONF_COOKIE
+from devtools.starlink_mock import Cloud
 
 from .conftest import find_entity
 
@@ -101,3 +102,28 @@ async def test_diagnostics_redacts_the_cookie(hass: Any, config_entry: Any) -> N
     assert "access_token_mock" not in dumped
     assert diagnostics["data_usage"]["total_gb"] == 12.34
     assert diagnostics["coordinator"]["service_lines_available"] is True
+
+
+async def test_power_sensor_only_exists_when_reported(
+    hass: Any, config_entry: Any, cloud: Cloud
+) -> None:
+    """A bypassed router reports no PoE power, so no power entity is created."""
+    assert not [
+        state for state in hass.states.async_all("sensor") if state.entity_id.endswith("_power")
+    ], "power entity created without PoE stats"
+
+
+async def test_power_sensor_reads_poe_watts(hass: Any, starlink: Cloud) -> None:
+    """A router that powers the dish reports its draw in watts."""
+    from .conftest import setup_entry
+
+    starlink.apply_scenario("router_power")
+    await setup_entry(hass, entry_id="power")
+
+    power = [
+        state for state in hass.states.async_all("sensor") if state.entity_id.endswith("_power")
+    ]
+    assert len(power) == 1
+    assert power[0].state == "48.5"
+    assert power[0].attributes["unit_of_measurement"] == "W"
+    assert power[0].attributes["device_class"] == "power"

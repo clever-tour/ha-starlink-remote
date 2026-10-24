@@ -26,6 +26,9 @@ def expected_counts() -> dict[str, int]:
     """Return how many entities each platform.key must produce for one dish+router."""
     counts: dict[str, int] = {}
     for item in SNAPSHOT["entities"]:
+        if item.get("optional"):
+            # Only created when the hardware reports the field (see sensor.py).
+            continue
         devices = 0
         if "global" in item["dev_types"]:
             devices = 1
@@ -86,8 +89,19 @@ async def test_created_entities_match_the_contract(hass: Any, config_entry: Any)
         key = key_of(entry)
         counts[key] = counts.get(key, 0) + 1
 
+    optional = {
+        f"{item['platform']}.{item['key']}"
+        for item in SNAPSHOT["entities"]
+        if item.get("optional")
+    }
     expected = expected_counts()
-    assert counts == expected
+    # An optional entity may be absent (hardware-dependent) but never doubled.
+    for key in optional:
+        assert counts.get(key, 0) <= 1, f"{key} created more than once"
+    observed_required = {
+        key: value for key, value in counts.items() if key not in optional
+    }
+    assert observed_required == expected
 
 
 async def test_entity_metadata_matches_the_contract(hass: Any, config_entry: Any) -> None:
@@ -193,6 +207,12 @@ async def test_scenarios_keep_every_feature(hass: Any, starlink: Any, scenario: 
         counts[key] = counts.get(key, 0) + 1
 
     expectation = SNAPSHOT["scenario_expectations"][scenario]
+    optional = {
+        f"{item['platform']}.{item['key']}"
+        for item in SNAPSHOT["entities"]
+        if item.get("optional")
+    }
+    counts = {key: value for key, value in counts.items() if key not in optional}
     if expectation == "full":
         assert counts == expected_counts()
     else:

@@ -108,6 +108,7 @@ reports success.
 | Connected | Router | - |
 | Restart | Dish, Router | - |
 | Last Event | Dish, Router | Diagnostic |
+| Power | Router (only when it powers the dish over PoE) | - |
 | Events | Dish, Router | - |
 
 Sensors are grouped under the dish and router devices that were discovered on the account, so they can be assigned to an area like any other device.
@@ -146,6 +147,8 @@ setup, so the reading would be shown in seconds whatever unit were declared.
 **Entities show `unknown` for a while.** The account is polled on an interval (default 60 s); `unknown` on the first cycle is normal. A value that stays `unknown` forever is usually a metric the current firmware does not report - see below.
 
 **"Data Usage (Total)"** is read from the account's own data-usage aggregate: the total consumed in the **current billing cycle**, in GB, refreshed with the poll interval. Its attributes carry the cycle window, the plan bucket and the per-day breakdown, so it can be charted day by day. The figure is account data, not something the dish reports, and it is summed over every service line of the account.
+
+**"Power"** exists only when the router actually powers the dish over PoE: the value is `poe_power` from the router status, in watts. A router in bypass mode (or a kit whose dish is powered another way) reports no PoE stats, so no entity is created - it would otherwise sit at `unknown` forever. Newer dishes can additionally report `power_source_stats.average_power_in_w`, which needs a protobuf schema update before it can be exposed.
 
 **"WiFi Clients"** is the router's client count from the account telemetry snapshot, with the per-band counts (2.4 GHz / 5 GHz / ethernet) and the WAN byte counters as attributes. A router that is in bypass mode reports zero clients and `wifi_bypassed: true` - that is a real reading, not a missing one. The per-device gRPC surface (`api_version 129`) returns no client list at all.
 

@@ -32,6 +32,7 @@ SCENARIOS = (
     "usage_fallback_telemetry",
     "usage_fallback_export",
     "multi_service_line",
+    "router_power",
 )
 
 #: Account number the mock acknowledges (it goes into the config entry id).
@@ -110,6 +111,7 @@ class RouterState:
     software: str = "2026.09.01.mr54321"
     wan_rx_bytes: int = 8_589_934_592
     wan_tx_bytes: int = 1_073_741_824
+    poe_power: float | None = None
     alerts: list[str] = field(default_factory=list)
 
 
@@ -167,6 +169,12 @@ class Cloud:
             # A cycle whose total is zero but whose buckets carry usage: the
             # integration has to fall back to the per-bucket/daily figures.
             self.usage_gb = 0.0
+        elif scenario == "router_power":
+            # A router that powers the dish reports PoE stats; a bypassed one
+            # (the default) does not.
+            self.router.bypassed = False
+            self.router.poe_power = 48.5
+
         elif scenario in ("usage_fallback_telemetry", "usage_fallback_export"):
             # The annotated aggregate refuses this account; the fallbacks have
             # to carry the figure (see SCENARIO_USAGE_BYTES below).
@@ -464,6 +472,7 @@ class Cloud:
                         software=self.router.software,
                         uptime_s=self.router.uptime_s,
                         ping_ms=self.router.ping_ms,
+                        poe_power=self.router.poe_power,
                     )
                 )
             if message_type == "get_history":
