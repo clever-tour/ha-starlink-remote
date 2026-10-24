@@ -24,6 +24,7 @@ import httpx
 from google.protobuf.json_format import MessageToDict
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
+from homeassistant.util.ssl import get_default_context
 
 from . import notify, session, storage
 from .const import (
@@ -457,7 +458,12 @@ class StarlinkCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         if self._client is None:
             # One client for the whole lifetime of the entry, so HTTP/2 keeps
             # the TLS connection to starlink.com open between polls.
-            self._client = httpx.Client(http2=True, timeout=15.0, follow_redirects=True)
+            self._client = httpx.Client(
+                http2=True,
+                timeout=15.0,
+                follow_redirects=True,
+                verify=get_default_context(),
+            )
 
         self._load_persistent_data()
 

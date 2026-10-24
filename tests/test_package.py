@@ -81,3 +81,11 @@ def test_verify_script_accepts_the_package(package: Path) -> None:
         text=True,
     )
     assert result.returncode == 0, result.stderr
+
+
+def test_upstream_notice_is_shipped(package: Path) -> None:
+    """The generated protobuf code keeps the MIT notice it came with."""
+    notice = package / "custom_components/starlink_remote/spacex/LICENSE"
+    assert notice.is_file()
+    text = notice.read_text()
+    assert "Hector Oliveros" in text and "MIT License" in text

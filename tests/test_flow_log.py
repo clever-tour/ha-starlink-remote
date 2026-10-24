@@ -89,3 +89,12 @@ def test_expired_access_cookie_is_refreshed_during_the_probe(starlink: Cloud) ->
 
     assert probe.error is None
     assert all(result.ok for result in probe.results)
+
+
+def test_probe_does_not_build_a_client_on_the_event_loop() -> None:
+    """Constructing the probe is cheap; the client is made in the executor."""
+    probe = CookieProbe(VALID_COOKIE)
+    assert probe._client is None
+    client = probe.client
+    assert client is not None and probe._client is client
+    probe.close()

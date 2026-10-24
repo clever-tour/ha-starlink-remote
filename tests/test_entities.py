@@ -104,6 +104,15 @@ async def test_diagnostics_redacts_the_cookie(hass: Any, config_entry: Any) -> N
     assert diagnostics["data_usage"]["total_gb"] == 12.34
     assert diagnostics["coordinator"]["service_lines_available"] is True
 
+    # The reviewer's points: the title carries the account tail, and hardware
+    # ids are personal data - none of it may reach a public issue.
+    assert diagnostics["entry"]["title"] == "**REDACTED**"
+    assert diagnostics["coordinator"]["discovered_ids"] == "**REDACTED**"
+    assert sorted(diagnostics["devices"]) == ["device_1", "device_2"]
+    for device in diagnostics["devices"].values():
+        assert device["device_info"].get("id") == "**REDACTED**"
+    assert "01020304" not in json.dumps(diagnostics)
+
 
 async def test_router_power_sensor_only_exists_when_reported(
     hass: Any, config_entry: Any, cloud: Cloud

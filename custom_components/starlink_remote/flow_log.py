@@ -27,6 +27,7 @@ from typing import Any
 from urllib.parse import urlparse
 
 import httpx
+from homeassistant.util.ssl import get_default_context
 
 from . import session
 from .const import (
@@ -121,9 +122,10 @@ class CookieProbe:
         #: Short description of what discovery found, used by the coordinator-less
         #: flows to say something concrete about the account.
         self.hardware: list[str] = []
-        self._client = httpx.Client(
-            http2=True, timeout=_TIMEOUT, follow_redirects=True
-        )
+        # Built lazily, in the executor, so constructing the probe never loads
+        # a CA bundle on the event loop. Home Assistant's preloaded context is
+        # passed so no certificate file is read even then.
+        self._client: httpx.Client | None = None
         self._service_lines: Any = None
         self._portal_html = ""
         # Bearer token minted from the SSO cookie when the access cookie expired.
@@ -131,8 +133,22 @@ class CookieProbe:
 
     # -- lifecycle ---------------------------------------------------------
 
+    @property
+    def client(self) -> httpx.Client:
+        """Return the HTTP client, creating it in the calling (executor) thread."""
+        if self._client is None:
+            self._client = httpx.Client(
+                http2=True,
+                timeout=_TIMEOUT,
+                follow_redirects=True,
+                verify=get_default_context(),
+            )
+        return self._client
+
     def close(self) -> None:
         """Release the HTTP client held for the duration of the probe."""
+        if self._client is None:
+            return
         try:
             self._client.close()
         except Exception:  # pragma: no cover - defensive, closing must not fail a flow
@@ -201,8 +217,8 @@ class CookieProbe:
         pairs = [part for part in self.cookie.split(";") if "=" in part]
         access = re.findall(r"Starlink\.Com\.Access\.[^=;]+=", self.cookie)
         self.account = session.account_number_from_cookie(self.cookie)
-        xsrf = bool(session.xsrf_token(self._client, self.cookie))
-        session.apply_cookie(self._client, self.cookie)
+        xsrf = bool(session.xsrf_token(self.client, self.cookie))
+        session.apply_cookie(self.client, self.cookie)
 
         detail = (
             f"{len(pairs)} cookie pairs, {len(access)} `Starlink.Com.Access.*`, "
@@ -224,13 +240,13 @@ class CookieProbe:
         started = time.perf_counter()
         statuses = []
         for url in (STARLINK_PORTAL_HOME, STARLINK_AUTH_URL):
-            response = self._client.get(url, headers=_PORTAL_HEADERS)
+            response = self.client.get(url, headers=_PORTAL_HEADERS)
             statuses.append(f"{urlparse(url).path} → HTTP {response.status_code}")
             if url.endswith("/account/home") and response.status_code == 200:
                 self._portal_html = response.text
 
         rotated = len(
-            [c for c in self._client.cookies.jar if c.name.startswith("Starlink.Com.Access")]
+            [c for c in self.client.cookies.jar if c.name.startswith("Starlink.Com.Access")]
         )
         return PhaseResult(
             "portal",
@@ -243,7 +259,7 @@ class CookieProbe:
     def _mint_bearer(self) -> bool:
         """Ask the portal for a bearer token from the SSO cookie."""
         try:
-            response = self._client.get(
+            response = self.client.get(
                 STARLINK_TOKEN_REFRESH,
                 headers={
                     "User-Agent": UA,
@@ -269,13 +285,13 @@ class CookieProbe:
         started = time.perf_counter()
         headers = {
             "User-Agent": UA,
-            "x-xsrf-token": session.xsrf_token(self._client, self.cookie),
+            "x-xsrf-token": session.xsrf_token(self.client, self.cookie),
             **_API_HEADERS,
         }
-        response = self._client.get(STARLINK_WEB_SERVICE_LINES, headers=headers)
+        response = self.client.get(STARLINK_WEB_SERVICE_LINES, headers=headers)
         if response.status_code == 401 and self._mint_bearer():
             headers = {**headers, "Authorization": f"Bearer {self._bearer}"}
-            response = self._client.get(STARLINK_WEB_SERVICE_LINES, headers=headers)
+            response = self.client.get(STARLINK_WEB_SERVICE_LINES, headers=headers)
         detail = (
             f"GET /api/webagg/v2/service-lines → HTTP {response.status_code}, "
             f"{len(response.content)} bytes"

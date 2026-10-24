@@ -86,6 +86,23 @@ valid SSO cookie shows a live session even after the access token expired.
 Mock scenario `expired_access_cookie` reproduces it (cookie 401s, minted bearer
 succeeds) and is covered by both the coordinator and flow tests.
 
+## HACS review constraints
+
+Three points raise in review are now enforced by tests:
+
+- **No blocking SSL work on the event loop.** `CookieProbe` builds its
+  `httpx.Client` lazily (`probe.client`) inside the executor, and both the probe
+  and the coordinator pass Home Assistant's preloaded
+  `homeassistant.util.ssl.get_default_context()` as `verify=`, so no CA bundle is
+  read while a flow step runs.
+- **Diagnostics carry no personal data.** `entry.title` (account tail),
+  `discovered_ids`, the device keys and `device_info["id"]` are redacted with
+  `async_redact_data` / numbered keys; the cookie was already redacted. The
+  regression test asserts the redaction, not just the absence of the cookie.
+- **Upstream MIT notice.** `spacex/LICENSE` holds the starlink-client notice
+  (Copyright (c) 2024 Hector Oliveros) and ships inside the integration folder;
+  the README links to it.
+
 ## Feature contract
 
 `FEATURES.md` is the researched feature list: every sensor, binary sensor,

@@ -169,6 +169,8 @@ logger:
 
 Special thanks to **Eitol** for the excellent work on the [starlink-client](https://pypi.org/project/starlink-client/) library, which provided the foundational code examples and gRPC logic used to build this integration.
 
+The generated protobuf modules under `custom_components/starlink_remote/spacex/` come from that project and carry its MIT notice in [`spacex/LICENSE`](custom_components/starlink_remote/spacex/LICENSE) (Copyright (c) 2024 Hector Oliveros).
+
 ## Support
 
 For help, bug reports or feature requests:
