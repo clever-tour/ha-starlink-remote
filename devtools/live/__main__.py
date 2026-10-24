@@ -165,7 +165,9 @@ def cmd_diagnostics(args: argparse.Namespace) -> int:
         print("no Starlink Remote config entry")
         return 1
     entry_id = args.entry_id or entries[0]["entry_id"]
-    diagnostics = client.diagnostics(entry_id)
+    payload = client.diagnostics(entry_id)
+    # Home Assistant wraps integration diagnostics: {"data": {...}, ...}
+    diagnostics = payload.get("data", payload)
     dumped = json.dumps(diagnostics)
 
     cookie = str(diagnostics.get("entry", {}).get("cookie"))

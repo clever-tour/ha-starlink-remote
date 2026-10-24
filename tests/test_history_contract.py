@@ -19,7 +19,7 @@ COMPONENT = "custom_components/starlink_remote"
 REMOVED_KEYS = {"stow", "unstow"}
 
 #: Added keys are new entities and start their history now.
-ADDED_KEYS = {"last_event", "power"}
+ADDED_KEYS = {"last_event", "power", "energy"}
 
 
 def released_source(name: str) -> str:

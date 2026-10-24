@@ -148,6 +148,20 @@
     },
     {
       "dev_types": [
+        "dish"
+      ],
+      "device_class": "energy",
+      "entity_category": null,
+      "icon": "mdi:lightning-bolt-circle",
+      "key": "energy",
+      "optional": true,
+      "platform": "sensor",
+      "state_class": "total_increasing",
+      "translation_key": "energy",
+      "unit": "kWh"
+    },
+    {
+      "dev_types": [
         "dish",
         "router"
       ],

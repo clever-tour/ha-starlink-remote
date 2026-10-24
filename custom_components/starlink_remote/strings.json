@@ -195,6 +195,9 @@
       },
       "power": {
         "name": "Power"
+      },
+      "energy": {
+        "name": "Energy"
       }
     },
     "binary_sensor": {

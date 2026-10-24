@@ -6,7 +6,7 @@ drift from the code: `make features-check` fails when a feature appears,
 disappears or changes shape without this file and `devtools/features/snapshot.json`
 being regenerated.
 
-Counts: **20 entities**, **1 buttons**, **8 event types**, **17 flow steps**, **13 mock scenarios**.
+Counts: **21 entities**, **1 buttons**, **8 event types**, **17 flow steps**, **13 mock scenarios**.
 
 ## Sensors
 
@@ -16,6 +16,7 @@ Counts: **20 entities**, **1 buttons**, **8 event types**, **17 flow steps**, **
 | Boresight Azimuth `boresight_azimuth` | dish | ° | - | measurement | diagnostic |
 | Data Usage (Total) `data_usage_total` | global | GB | data_size | total_increasing | - |
 | Downlink Throughput `downlink_throughput` | dish | Mbit/s | data_rate | measurement | - |
+| Energy `energy` | dish | kWh | energy | total_increasing | - |
 | Last Event `last_event` | dish, router | - | - | - | diagnostic |
 | Obstruction Fraction `obstruction_fraction` | dish | % | - | measurement | - |
 | Ping Latency `ping_latency` | dish | ms | duration | measurement | - |

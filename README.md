@@ -108,7 +108,8 @@ reports success.
 | Connected | Router | - |
 | Restart | Dish, Router | - |
 | Last Event | Dish, Router | Diagnostic |
-| Power | Router (only when it powers the dish over PoE) | - |
+| Power | Dish (15-minute average) and router (PoE, when it powers the dish) | - |
+| Energy | Dish (accumulated from the power series) | Diagnostic |
 | Events | Dish, Router | - |
 
 Sensors are grouped under the dish and router devices that were discovered on the account, so they can be assigned to an area like any other device.
@@ -147,6 +148,8 @@ setup, so the reading would be shown in seconds whatever unit were declared.
 **Entities show `unknown` for a while.** The account is polled on an interval (default 60 s); `unknown` on the first cycle is normal. A value that stays `unknown` forever is usually a metric the current firmware does not report - see below.
 
 **"Data Usage (Total)"** is read from the account's own data-usage aggregate: the total consumed in the **current billing cycle**, in GB, refreshed with the poll interval. Its attributes carry the cycle window, the plan bucket and the per-day breakdown, so it can be charted day by day. The figure is account data, not something the dish reports, and it is summed over every service line of the account.
+
+**"Energy"** is the integral of the dish's power series: each poll integrates only the elapsed seconds since the previous one (so a minute is never counted twice), persists the total in the entry's storage file and keeps `state_class: total_increasing`, which lets Home Assistant build daily/monthly statistics from it. It starts at 0 when the series is first seen.
 
 **"Power"** is read from two places, whichever the hardware reports. A dish that logs a power series in its history (newer firmware, one sample per second) gets the average of the last 15 minutes - the same figure the app's Power tile shows - with `samples`, `window_minutes`, `min_w` and `max_w` as attributes. A router that powers the dish over PoE gets `poe_stats.poe_power`. Bypassed routers and dishes without the series produce no power entity at all, so nothing sits at `unknown`.
 

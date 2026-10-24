@@ -65,7 +65,11 @@ Two sources, both capability-gated:
 - **Router:** `poe_stats.poe_power` when the router powers the dish over PoE.
 
 No entity is created when neither source reports, so there is no permanent
-`unknown`. Mock coverage: the dish history carries the series (`power_samples`),
+`unknown`.
+
+**Energy** accumulates `average_w × elapsed_s / 3600` per poll, capped at the
+series window (900 s) so a long gap cannot be invented; the total is persisted
+next to the hardware history and exposed as `total_increasing` kWh. Mock coverage: the dish history carries the series (`power_samples`),
 and the `router_power` scenario adds PoE stats.
 
 ## Session handling

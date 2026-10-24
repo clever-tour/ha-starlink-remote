@@ -26,6 +26,7 @@ from homeassistant.const import (
     DEGREE,
     PERCENTAGE,
     UnitOfDataRate,
+    UnitOfEnergy,
     UnitOfInformation,
     UnitOfPower,
     UnitOfTime,
@@ -282,6 +283,23 @@ SENSOR_DESCRIPTIONS: tuple[StarlinkSensorEntityDescription, ...] = (
         entity_category=EntityCategory.DIAGNOSTIC,
         value_fn=lambda d: None,
         dev_types=("dish", "router"),
+    ),
+    # Dish only, and only once a power series has been seen: energy is the
+    # integral of that series over time, so it starts at 0 on first sight.
+    StarlinkSensorEntityDescription(
+        key="energy",
+        translation_key="energy",
+        native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
+        device_class=SensorDeviceClass.ENERGY,
+        state_class=SensorStateClass.TOTAL_INCREASING,
+        icon="mdi:lightning-bolt-circle",
+        value_fn=lambda d: d.get("energy_kwh"),
+        attr_fn=lambda d: {
+            "average_power_w": (d.get("power", {}) or {}).get("average_w"),
+            "window_minutes": (d.get("power", {}) or {}).get("window_minutes"),
+        },
+        optional=True,
+        dev_types=("dish",),
     ),
     # Router only, and only when the router powers the dish over PoE (not in
     # bypass mode, where the PoE stats are absent).

@@ -315,6 +315,10 @@ class StarlinkCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         # Last successfully read account data usage: the figure is a monthly
         # counter, so it is kept when a poll cannot read it (see the update loop).
         self._last_usage: dict[str, Any] | None = None
+        # Accumulated dish energy, in Wh, integrated from the history series.
+        self._energy_wh: float = 0.0
+        self._energy_last_ts: float = 0.0
+        self._energy_saved: float = 0.0
         # Which source last produced a usable figure (see _account_data_usage).
         self._usage_source: str | None = None
 
@@ -495,6 +499,10 @@ class StarlinkCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         """Restore the hardware ids discovered on earlier runs (SyncWorker)."""
         self.discovered_ids |= storage.load_discovered_ids(self.hass, self.entry_id)
         self._saved_ids = set(self.discovered_ids)
+        energy_wh, last_ts = storage.load_energy(self.hass, self.entry_id)
+        self._energy_wh = energy_wh
+        self._energy_saved = energy_wh
+        self._energy_last_ts = last_ts
 
     def _save_persistent_data(self) -> None:
         """Persist the discovered hardware ids and a rotated cookie (SyncWorker)."""
@@ -507,6 +515,12 @@ class StarlinkCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         if self._raw_cookie and self._raw_cookie != self._saved_cookie:
             storage.save_cookie(self.hass, self.entry_id, self._raw_cookie)
             self._saved_cookie = self._raw_cookie
+
+        if round(self._energy_wh, 3) != round(self._energy_saved, 3):
+            storage.save_energy(
+                self.hass, self.entry_id, self._energy_wh, self._energy_last_ts
+            )
+            self._energy_saved = self._energy_wh
 
     def _refresh_session(self) -> bool:
         """Execute the session priming cycle."""
@@ -1144,6 +1158,19 @@ class StarlinkCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             }
         return None
 
+    @staticmethod
+    def energy_delta_wh(average_w: float, elapsed_s: float, window_s: float) -> float:
+        """Return the energy used during ``elapsed_s`` at ``average_w``, in Wh.
+
+        The series covers at most ``window_s`` seconds; a longer gap cannot be
+        integrated from it. The elapsed part is used (never the whole window),
+        so consecutive polls never count the same second twice.
+        """
+        if average_w <= 0 or elapsed_s <= 0:
+            return 0.0
+        covered = min(elapsed_s, window_s)
+        return average_w * covered / 3600.0
+
     async def _async_update_data(self) -> dict[str, Any]:
         """Perform the periodic update cycle."""
         await self.hass.async_add_executor_job(self._refresh_session)
@@ -1246,6 +1273,16 @@ class StarlinkCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                         power = self._power_from_history(history_message)
                         if power is not None:
                             device_data["power"] = power
+                            now = time.time()
+                            if self._energy_last_ts:
+                                delta = self.energy_delta_wh(
+                                    power["average_w"],
+                                    now - self._energy_last_ts,
+                                    power["samples"],
+                                )
+                                self._energy_wh += delta
+                            self._energy_last_ts = now
+                            device_data["energy_kwh"] = round(self._energy_wh / 1000, 4)
 
                 data[DATA_DEVICES][target_id] = device_data
                 _LOGGER.debug("Poll succeeded for %s (%s)", target_id, device_type)

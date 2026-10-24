@@ -232,3 +232,36 @@ async def test_rotated_cookie_is_persisted(hass: Any, config_entry: Any, cloud: 
         stored = handle.read()
     assert "Starlink.Com.Access" in stored
     assert "rotated_access" in stored
+
+
+def test_energy_delta_never_counts_the_same_time_twice() -> None:
+    """Only the elapsed part of the window is integrated."""
+    from custom_components.starlink_remote.coordinator import StarlinkCoordinator
+
+    # 18 W for 60 s = 0.3 Wh, even though the series covers 900 s.
+    assert round(StarlinkCoordinator.energy_delta_wh(18.0, 60, 900), 4) == 0.3
+    # A gap longer than the series cannot be integrated past the window.
+    assert round(StarlinkCoordinator.energy_delta_wh(18.0, 3600, 900), 4) == 4.5
+    assert StarlinkCoordinator.energy_delta_wh(0.0, 60, 900) == 0.0
+    assert StarlinkCoordinator.energy_delta_wh(18.0, 0, 900) == 0.0
+
+
+async def test_energy_total_accumulates(hass: Any, config_entry: Any, cloud: Cloud) -> None:
+    """The Energy sensor integrates the dish power series over elapsed time."""
+    coordinator = _coordinator(hass, config_entry)
+    assert coordinator.data[DATA_USAGE] is not None
+    assert coordinator._energy_wh == 0.0
+
+    # Pretend a minute passed since the first poll.
+    coordinator._energy_last_ts -= 60
+    await _refresh(hass, coordinator)
+
+    energy = [
+        state
+        for state in hass.states.async_all("sensor")
+        if state.entity_id.endswith("_energy") and "dish" in state.entity_id
+    ]
+    assert len(energy) == 1
+    assert float(energy[0].state) > 0
+    assert energy[0].attributes["unit_of_measurement"] == "kWh"
+    assert coordinator._energy_wh >= 0.25  # ~18 W for 60 s = 0.3 Wh
