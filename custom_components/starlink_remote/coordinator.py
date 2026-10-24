@@ -79,6 +79,18 @@ _SHAPE_MAX_ENTRIES = 80
 _SHAPE_MAX_DEPTH = 7
 
 
+def development_cookie_file() -> str:
+    """Return the cookie file used when neither storage nor the entry has one.
+
+    ``STARLINK_REMOTE_COOKIE_FILE`` points it outside the source tree, which is
+    how the development environment keeps a real cookie out of the repository;
+    without the variable the historical location next to the component is used.
+    """
+    return os.environ.get("STARLINK_REMOTE_COOKIE_FILE") or os.path.join(
+        os.path.dirname(__file__), CONF_COOKIE_FILE
+    )
+
+
 def _parse_datetime(value: Any) -> datetime | None:
     """Return an ISO timestamp from an account payload as an aware datetime."""
     if not isinstance(value, str):
@@ -348,7 +360,7 @@ class StarlinkCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         source = "storage file" if persisted_cookie else ""
 
         if not self._raw_cookie:
-            dev_cookie_file = os.path.join(os.path.dirname(__file__), CONF_COOKIE_FILE)
+            dev_cookie_file = development_cookie_file()
             if os.path.exists(dev_cookie_file):
                 try:
                     with open(dev_cookie_file, encoding="utf-8") as handle:

@@ -104,6 +104,43 @@ Nothing is pushed and no tag is created, so a failure stays local. The HACS
 image asks the GitHub API about the repository (description, topics, releases),
 so it needs a token; the offline rules cover everything that does not.
 
+## Live testing
+
+The test instance is **http://192.168.3.26:8123** (Home Assistant 2026.3.4,
+Europe/Amsterdam). Its long-lived token is stored in NodeWarden as `hatest1`;
+it is never copied into this repository, never written to a file and never
+printed.
+
+```bash
+make live-check        # auth + instance + Starlink entries
+make live-states       # the integration's entities and values
+make live-diagnostics  # download diagnostics, prove the cookie is redacted
+make live-reload       # reload the entry after an update
+make live-cookie       # push the NodeWarden cookie through the config flow
+make live-test         # the tests marked `live`, against the instance
+```
+
+`scripts/live.sh` does the token handling: it reads `hatest1` from NodeWarden
+into the process environment (`NWKEYS_INSECURE=1` is required because the
+gateway re-signs TLS), then runs `python -m devtools.live`. Override the entry
+name with `NW_KEY_NAME`, the instance with `HA_URL`; nothing is cached.
+
+The Starlink cookie is not in the repository either. When it is provided it
+lives in NodeWarden as `starlink_cookie` (override with `STARLINK_COOKIE_KEY`),
+and `make live-cookie` pushes it into the config flow over the API - the value
+exists only in the vault and in the HA instance's own encrypted storage. For a
+local run against the mock cloud, point `STARLINK_REMOTE_COOKIE_FILE` at a file
+outside the tree:
+
+```bash
+export STARLINK_REMOTE_COOKIE_FILE="$HOME/.config/starlink-remote-dev/cookie.txt"
+```
+
+`make test` never touches the network: the live tests are skipped unless
+`HA_URL` and `HA_TOKEN` are set. Note that the test instance runs the *released*
+version of the binding, so fixes in this tree only appear there after an upload
+and install.
+
 ## Credentials
 
 The integration stores a starlink.com browser cookie. The rules that keep it out

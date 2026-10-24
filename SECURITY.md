@@ -17,6 +17,14 @@ Where it is kept:
 Diagnostics redact the cookie even though the download is handed to the owner,
 because diagnostics are routinely pasted into public issues.
 
+## Test credentials
+
+The live test instance's token (`hatest1`) and the Starlink test cookie
+(`starlink_cookie`) live in NodeWarden. `scripts/live.sh` resolves them into a
+process environment at run time; nothing is written to disk, echoed, or
+committed. The repository contains only fake values (`*_mock`, `example*`) in
+`devtools/` and `tests/`, which the secret scan tolerates for those paths only.
+
 ## Before publishing
 
 `make secrets` must pass. It scans the tree, the upload package and every blob

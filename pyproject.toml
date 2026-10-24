@@ -30,6 +30,7 @@ asyncio_mode = "auto"
 addopts = "-ra --strict-markers --strict-config"
 markers = [
     "mock_cloud: the test drives the local mock Starlink cloud",
+    "live: talks to a real Home Assistant (needs HA_URL and HA_TOKEN)",
 ]
 
 [tool.coverage.run]

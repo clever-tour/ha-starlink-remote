@@ -27,6 +27,7 @@ RULES: list[tuple[str, re.Pattern[str]]] = [
     ("starlink-cookie", re.compile(r"(?i)starlink\.com\.(?:sso|access[^=;\s]*)\s*=\s*([^\s;'\"]{8,})")),
     ("github-token", re.compile(r"\b(ghp_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,})\b")),
     ("aws-key", re.compile(r"\bAKIA[0-9A-Z]{16}\b")),
+    ("homeassistant-token", re.compile(r"\beyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9\.[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{20,}")),
     ("private-key", re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----")),
     ("generic-secret", re.compile(r"(?i)\b(?:api[_-]?key|password|passwd|secret|access[_-]?token)\s*[:=]\s*['\"]([A-Za-z0-9/+=_\-]{24,})['\"]")),
 ]

@@ -5,7 +5,7 @@ VENV := .venv
 PY := $(VENV)/bin/python
 PYTEST := $(PY) -m pytest
 
-.PHONY: help install test cov lint fmt typecheck mock upload validate validate-docker secrets publish-check clean hooks
+.PHONY: help install test cov lint fmt typecheck mock upload validate validate-docker secrets publish-check clean hooks live-check live-states live-diagnostics live-cookie live-reload live-test
 
 help: ## Show this help
 	@grep -hE '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-16s\033[0m %s\n", $$1, $$2}'
@@ -28,6 +28,26 @@ fmt: ## Format and auto-fix with ruff
 
 typecheck: ## Type-check the integration
 	$(PY) -m mypy custom_components/starlink_remote
+
+live-check: ## Auth + entries on the test instance (token from NodeWarden)
+	./scripts/live.sh status
+
+live-states: ## Entities and values on the test instance
+	./scripts/live.sh states
+
+live-diagnostics: ## Download diagnostics and prove the cookie is redacted
+	./scripts/live.sh diagnostics
+
+live-cookie: ## Push the cookie stored in NodeWarden into the config flow
+	./scripts/live.sh cookie
+
+live-reload: ## Reload the integration entry on the test instance
+	./scripts/live.sh reload
+
+live-test: ## Run the live tests against the test instance
+	HA_URL="$${HA_URL:-http://192.168.3.26:8123}" \
+	HA_TOKEN="$$(NWKEYS_INSECURE=$${NWKEYS_INSECURE:-1} nw-keys get $${NW_KEY_NAME:-hatest1})" \
+	$(PYTEST) -q -m live
 
 mock: ## Serve the mock Starlink cloud on :8787
 	$(PY) -m devtools.starlink_mock --port 8787 --verbose
