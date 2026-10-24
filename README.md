@@ -16,7 +16,8 @@ A Home Assistant integration for remote monitoring and control of Starlink hardw
 - **Remote access** - monitor and control your dish from anywhere; no local Starlink Wi-Fi or router access is needed.
 - **Auto-discovery** - every dish and router on the account is found automatically after you paste one cookie. New hardware is picked up on the next poll.
 - **Telemetry** - throughput (down/up), ping latency, obstruction fraction, orientation (boresight azimuth, tilt), uptime, boot count, searching events and outage totals.
-- **Remote control** - Reboot, Stow and Unstow buttons per dish, plus Reboot for the router.
+- **Remote restart** - a Restart button per dish and router. This is the only state-changing command the integration sends: stow/unstow and configuration writes were removed, everything else is read-only.
+- **Event content** - the event platform fires typed events, and a **Last Event** sensor per device shows the latest event as readable text with its raw detail (cause, duration, alert name, before/after) as attributes.
 - **Self-healing authentication** - the integration keeps the browser session alive, detects a session that SpaceX has invalidated and raises a **repair issue** with a fix flow, so the new cookie can be entered right where the problem is reported.
 - **Connection log while connecting** - every cookie is checked in stages and the dialog shows what happens as it happens: cookie parsed, portal session primed, account API answered, service lines and hardware discovered, integration reloaded - each line with its outcome and timing, and the verdict spelled out when something is refused.
 - **Diagnostics** - one-click download (Settings > Devices & Services > Starlink Remote > Download diagnostics) with the cookie redacted.
@@ -105,7 +106,8 @@ reports success.
 | WiFi clients | Router | Diagnostic |
 | Data usage (total), WiFi client counts | Dish, Router | Diagnostic |
 | Connected | Router | - |
-| Reboot / Stow / Unstow | Dish; Reboot also on the router | - |
+| Restart | Dish, Router | - |
+| Last Event | Dish, Router | Diagnostic |
 | Events | Dish, Router | - |
 
 Sensors are grouped under the dish and router devices that were discovered on the account, so they can be assigned to an area like any other device.
@@ -113,7 +115,8 @@ Sensors are grouped under the dish and router devices that were discovered on th
 ### Events
 
 The **Events** entity fires on every difference the poll can see between two
-updates, so dish and Wi-Fi history reaches the logbook and can drive
+updates and carries a `summary` attribute with the same text the **Last Event**
+sensor shows, so dish and Wi-Fi history reaches the logbook and can drive
 automations. It reports `rebooted` (the dish's boot count went up, or uptime
 dropped), `state_changed`, `searching` and `obstructed` (the causes the dish
 logs for its own outages), `outage` (any other cause), `alert` (a thermal,

@@ -83,9 +83,10 @@ def collect() -> dict[str, Any]:
 
     entities = [_desc("sensor", item) for item in sensor.SENSOR_DESCRIPTIONS]
     entities += [_desc("binary_sensor", item) for item in binary_sensor.BINARY_SENSORS]
-    entities += [_desc("button", item) for item in button.BUTTONS]
     entities += [_desc("event", item) for item in event.EVENT_DESCRIPTIONS]
+    entities += [_desc("button", item) for item in button.BUTTONS]
 
+    # The restart button is the only command the binding sends.
     buttons = [
         {
             "key": item.key,

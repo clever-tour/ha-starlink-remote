@@ -8,22 +8,6 @@
       "key": "reboot",
       "request_field": "reboot",
       "request_type": "RebootRequest"
-    },
-    {
-      "dev_types": [
-        "dish"
-      ],
-      "key": "stow",
-      "request_field": "dish_stow",
-      "request_type": "DishStowRequest"
-    },
-    {
-      "dev_types": [
-        "dish"
-      ],
-      "key": "unstow",
-      "request_field": "dish_stow",
-      "request_type": "DishStowRequest"
     }
   ],
   "diagnostics_keys": [
@@ -85,32 +69,6 @@
       "platform": "button",
       "state_class": null,
       "translation_key": "reboot",
-      "unit": null
-    },
-    {
-      "dev_types": [
-        "dish"
-      ],
-      "device_class": null,
-      "entity_category": null,
-      "icon": "mdi:arrow-down-box",
-      "key": "stow",
-      "platform": "button",
-      "state_class": null,
-      "translation_key": "stow",
-      "unit": null
-    },
-    {
-      "dev_types": [
-        "dish"
-      ],
-      "device_class": null,
-      "entity_category": null,
-      "icon": "mdi:arrow-up-box",
-      "key": "unstow",
-      "platform": "button",
-      "state_class": null,
-      "translation_key": "unstow",
       "unit": null
     },
     {
@@ -178,6 +136,20 @@
       "state_class": "measurement",
       "translation_key": "downlink_throughput",
       "unit": "Mbit/s"
+    },
+    {
+      "dev_types": [
+        "dish",
+        "router"
+      ],
+      "device_class": null,
+      "entity_category": "diagnostic",
+      "icon": "mdi:timeline-clock-outline",
+      "key": "last_event",
+      "platform": "sensor",
+      "state_class": null,
+      "translation_key": "last_event",
+      "unit": null
     },
     {
       "dev_types": [

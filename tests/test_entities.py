@@ -7,7 +7,6 @@ from typing import Any
 import pytest
 
 from custom_components.starlink_remote.const import CONF_COOKIE
-from devtools.starlink_mock import Cloud
 
 from .conftest import find_entity
 
@@ -86,35 +85,6 @@ async def test_event_entity_exposes_all_event_types(hass: Any, config_entry: Any
         "update_state_changed",
         "clients_changed",
     }
-
-
-async def test_reboot_and_stow_buttons_send_commands(
-    hass: Any, config_entry: Any, cloud: Cloud
-) -> None:
-    """Pressing a button hands the right protobuf request to the coordinator."""
-    coordinator = hass.data["starlink_remote"][config_entry.entry_id]
-    sent: list[tuple[str, str, str]] = []
-
-    async def fake_send(target_id: str, field: str, data: Any) -> bool:
-        sent.append((target_id, field, type(data).__name__))
-        return True
-
-    coordinator.async_send_command = fake_send
-
-    reboot_button = find_entity(hass, "_reboot", domain="button", contains="dish")
-    stow = next(
-        state.entity_id
-        for state in hass.states.async_all("button")
-        if state.entity_id.endswith("_stow") and "unstow" not in state.entity_id
-    )
-    await hass.services.async_call("button", "press", {"entity_id": reboot_button}, blocking=True)
-    await hass.services.async_call("button", "press", {"entity_id": stow}, blocking=True)
-    await hass.async_block_till_done()
-
-    assert sent == [
-        (cloud.terminal_target, "reboot", "RebootRequest"),
-        (cloud.terminal_target, "dish_stow", "DishStowRequest"),
-    ]
 
 
 async def test_diagnostics_redacts_the_cookie(hass: Any, config_entry: Any) -> None:

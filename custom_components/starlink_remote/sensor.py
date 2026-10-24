@@ -29,13 +29,15 @@ from homeassistant.const import (
     UnitOfInformation,
     UnitOfTime,
 )
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity import EntityCategory
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.typing import StateType
+from homeassistant.util import dt as dt_util
 
 from .const import DATA_DEVICES, DATA_USAGE, DATA_WIFI_CLIENTS, DOMAIN
 from .entity_base import StarlinkEntity
+from .event import detect_events, summarise
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -267,6 +269,15 @@ SENSOR_DESCRIPTIONS: tuple[StarlinkSensorEntityDescription, ...] = (
         attr_fn=lambda d: {"outages": d.get("history", {}).get("outages", [])},
         dev_types=("dish",),
     ),
+    # Both devices: the text of the most recent event (see StarlinkLastEventSensor).
+    StarlinkSensorEntityDescription(
+        key="last_event",
+        translation_key="last_event",
+        icon="mdi:timeline-clock-outline",
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value_fn=lambda d: None,
+        dev_types=("dish", "router"),
+    ),
     # Router only.
     StarlinkSensorEntityDescription(
         key="wifi_clients",
@@ -303,7 +314,11 @@ async def async_setup_entry(
     for target_id, dev_data in devices.items():
         dev_type = dev_data.get("type")
         for desc in SENSOR_DESCRIPTIONS:
-            if dev_type in desc.dev_types:
+            if dev_type not in desc.dev_types:
+                continue
+            if desc.key == "last_event":
+                entities.append(StarlinkLastEventSensor(coordinator, desc, target_id))
+            else:
                 entities.append(StarlinkDeviceSensor(coordinator, desc, target_id))
 
     async_add_entities(entities)
@@ -339,3 +354,47 @@ class StarlinkDeviceSensor(StarlinkEntity, SensorEntity):
             return self.entity_description.attr_fn(dev_data)
         except Exception:  # pylint: disable=broad-except
             return {}
+
+
+class StarlinkLastEventSensor(StarlinkEntity, SensorEntity):
+    """The content of the most recent event of one device.
+
+    The event platform fires events, which a dashboard cannot show as text; this
+    sensor keeps the latest one as its state and exposes the raw detail as
+    attributes, so the dish's own outage/alert wording is visible in Home
+    Assistant without templating the event entity.
+    """
+
+    entity_description: StarlinkSensorEntityDescription
+
+    def __init__(self, coordinator: Any, description: Any, target_id: str) -> None:
+        """Initialize the sensor with an explicit "no event yet" state.
+
+        A brand-new entity must not show `unknown`: "no event yet" is a fact.
+        """
+        super().__init__(coordinator, description, target_id)
+        self._previous: dict[str, Any] = {}
+        self._attr_native_value = "no event yet"
+        self._last: dict[str, Any] | None = None
+
+    @callback
+    def _handle_coordinator_update(self) -> None:
+        """Publish the newest difference between this poll and the previous one."""
+        current = self.coordinator.data.get(DATA_DEVICES, {}).get(self.target_id, {})
+        previous, self._previous = self._previous, current
+        events = detect_events(previous, current)
+        if events:
+            event = events[-1]
+            self._last = {
+                "event_type": event["event_type"],
+                **event.get("attributes", {}),
+                "summary": summarise(event),
+                "when": dt_util.utcnow().isoformat(),
+            }
+            self._attr_native_value = summarise(event)
+        super()._handle_coordinator_update()
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        """Return the detail of the event the state describes."""
+        return dict(self._last or {})

@@ -121,3 +121,38 @@ async def test_event_entity_fires_on_a_reboot(hass: Any, config_entry: Any, clou
     after = hass.states.get(entity_id)
     assert after.state != before.state or after.attributes.get("event_type")
     assert after.attributes.get("event_type") == "rebooted"
+
+
+async def test_event_attributes_carry_a_summary(hass: Any, config_entry: Any, cloud: Any) -> None:
+    """A fired event carries human-readable text next to the raw detail."""
+    entity_id = find_entity(hass, "_events", domain="event", contains="dish")
+    coordinator = hass.data[DOMAIN][config_entry.entry_id]
+    await coordinator.async_refresh()
+    await hass.async_block_till_done()
+
+    cloud.dish.bootcount += 1
+    cloud.dish.uptime_s = 45
+    await coordinator.async_refresh()
+    await hass.async_block_till_done()
+
+    attributes = hass.states.get(entity_id).attributes
+    assert attributes["event_type"] == "rebooted"
+    assert attributes["summary"].startswith("restarted")
+
+
+async def test_last_event_sensor_shows_the_content(hass: Any, config_entry: Any, cloud: Any) -> None:
+    """The Last Event sensor keeps the event text and its detail as attributes."""
+    entity_id = find_entity(hass, "_last_event", contains="dish")
+    assert hass.states.get(entity_id).state == "no event yet"
+
+    coordinator = hass.data[DOMAIN][config_entry.entry_id]
+    await coordinator.async_refresh()
+    await hass.async_block_till_done()
+    cloud.dish.bootcount += 1
+    await coordinator.async_refresh()
+    await hass.async_block_till_done()
+
+    state = hass.states.get(entity_id)
+    assert state.state.startswith("restarted")
+    assert state.attributes["event_type"] == "rebooted"
+    assert "when" in state.attributes

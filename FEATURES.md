@@ -6,7 +6,7 @@ drift from the code: `make features-check` fails when a feature appears,
 disappears or changes shape without this file and `devtools/features/snapshot.json`
 being regenerated.
 
-Counts: **20 entities**, **3 buttons**, **8 event types**, **17 flow steps**, **10 mock scenarios**.
+Counts: **19 entities**, **1 buttons**, **8 event types**, **17 flow steps**, **10 mock scenarios**.
 
 ## Sensors
 
@@ -16,6 +16,7 @@ Counts: **20 entities**, **3 buttons**, **8 event types**, **17 flow steps**, **
 | Boresight Azimuth `boresight_azimuth` | dish | ° | - | measurement | diagnostic |
 | Data Usage (Total) `data_usage_total` | global | GB | data_size | total_increasing | - |
 | Downlink Throughput `downlink_throughput` | dish | Mbit/s | data_rate | measurement | - |
+| Last Event `last_event` | dish, router | - | - | - | diagnostic |
 | Obstruction Fraction `obstruction_fraction` | dish | % | - | measurement | - |
 | Ping Latency `ping_latency` | dish | ms | duration | measurement | - |
 | Searching Events `searching_events` | dish | - | - | measurement | diagnostic |
@@ -39,8 +40,6 @@ Counts: **20 entities**, **3 buttons**, **8 event types**, **17 flow steps**, **
 | Entity | Devices | Unit | Device class | State class | Category |
 | --- | --- | --- | --- | --- | --- |
 | Reboot `reboot` | dish, router | - | - | - | - |
-| Stow `stow` | dish | - | - | - | - |
-| Unstow `unstow` | dish | - | - | - | - |
 
 ## Event entities
 
@@ -53,8 +52,6 @@ Counts: **20 entities**, **3 buttons**, **8 event types**, **17 flow steps**, **
 | Button | Devices | Request field | Protobuf request |
 | --- | --- | --- | --- |
 | `reboot` | dish, router | `reboot` | `RebootRequest` |
-| `stow` | dish | `dish_stow` | `DishStowRequest` |
-| `unstow` | dish | `dish_stow` | `DishStowRequest` |
 
 ## Event types
 
@@ -92,7 +89,8 @@ Counts: **20 entities**, **3 buttons**, **8 event types**, **17 flow steps**, **
 - Auto-sensing source: annotated aggregate first, then telemetry byte counters, then the data-block CSV export; the working source is remembered.
 - Zero-total fallback to per-bucket lines, then to the daily series.
 - Router Wi-Fi client counts per band, WAN counters, bypass flag, versions.
-- Dish alerts and outage history; the event platform diffs every poll.
+- Dish alerts and outage history; the event platform diffs every poll and carries a readable `summary`.
+- A **Last Event** sensor per device exposes the newest event text plus its raw detail (cause, duration, alert, before/after, timestamp).
 
 ## Mock scenarios
 

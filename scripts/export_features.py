@@ -126,7 +126,8 @@ def render(inventory: dict, strings: dict) -> str:
     add("- Auto-sensing source: annotated aggregate first, then telemetry byte counters, then the data-block CSV export; the working source is remembered.")
     add("- Zero-total fallback to per-bucket lines, then to the daily series.")
     add("- Router Wi-Fi client counts per band, WAN counters, bypass flag, versions.")
-    add("- Dish alerts and outage history; the event platform diffs every poll.")
+    add("- Dish alerts and outage history; the event platform diffs every poll and carries a readable `summary`.")
+    add("- A **Last Event** sensor per device exposes the newest event text plus its raw detail (cause, duration, alert, before/after, timestamp).")
     add("")
 
     add("## Mock scenarios\n")

@@ -80,6 +80,12 @@ _USAGE_KEY_HINTS = frozenset(
 )
 
 
+#: gRPC-Web request kinds this integration is allowed to send. The two reads
+#: are the poll; ``reboot`` is the single write the user keeps available. Stow,
+#: unstow, factory reset and every configuration write are refused here and are
+#: not implemented anywhere in the component.
+ALLOWED_GRPC_REQUESTS = frozenset({"get_status", "get_history", "reboot"})
+
 #: Bounds for the debug payload skeleton: keeps the diagnostic line small.
 _SHAPE_MAX_ENTRIES = 80
 _SHAPE_MAX_DEPTH = 7
@@ -981,7 +987,8 @@ class StarlinkCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 "type": device_type,
             }
             try:
-                # 1. STATUS
+                # 1. STATUS (POST is the gRPC-Web transport; the request kind
+                # is a read and is checked in _grpc_web_frame)
                 response = self._client.post(
                     STARLINK_API_URL,
                     headers=headers,
@@ -1089,36 +1096,27 @@ class StarlinkCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
         return data
 
-    @staticmethod
-    def _grpc_web_frame(request: Any) -> bytes:
-        """Wrap a protobuf request in a gRPC-Web length-prefixed frame."""
-        serialized = request.SerializeToString()
-        return b"\x00" + len(serialized).to_bytes(4, "big") + serialized
-
-    @staticmethod
-    def _grpc_web_message(content: bytes, message_class: Any) -> Any | None:
-        """Parse the protobuf message out of a gRPC-Web response body."""
-        if len(content) <= 5:
-            return None
-        message_length = int.from_bytes(content[1:5], "big")
-        message = message_class()
-        message.ParseFromString(content[5 : 5 + message_length])
-        return message
-
     async def async_send_command(
         self, target_id: str, request_field: str, request_data: Any
     ) -> bool:
-        """Send a gRPC command to a specific device."""
+        """Send the one allowed command (a restart) to a device."""
         return await self.hass.async_add_executor_job(
             self._send_command, target_id, request_field, request_data
         )
 
-    def _send_command(self, target_id: str, request_field: str, request_data: Any) -> bool:
-        """Execute a gRPC command (SyncWorker)."""
-        if not self._client:
-            return False
-        from .spacex.api.device.device_pb2 import Request
+    def _send_command(
+        self, target_id: str, request_field: str, request_data: Any
+    ) -> bool:
+        """Send a restart request (SyncWorker).
 
+        Only ``reboot`` is accepted: the binding deliberately does not expose any
+        other state-changing command.
+        """
+        if self._client is None:
+            return False
+        if request_field != "reboot":
+            _LOGGER.warning("Refusing to send %s: only reboot is permitted", request_field)
+            return False
         try:
             headers = {
                 **self._session_headers,
@@ -1138,6 +1136,25 @@ class StarlinkCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 "%s sent to %s (status %s)", request_field, target_id, response.status_code
             )
             return response.status_code == 200
-        except Exception as err:  # pylint: disable=broad-except
+        except Exception as err:
             _LOGGER.error("%s failed for %s: %s", request_field, target_id, err)
             return False
+
+    @staticmethod
+    def _grpc_web_frame(request: Any) -> bytes:
+        """Wrap a read request in a gRPC-Web frame, refusing anything else."""
+        kind = request.WhichOneof("request")
+        if kind not in ALLOWED_GRPC_REQUESTS:
+            raise ValueError(f"refusing to send a non-allowed Starlink request: {kind}")
+        serialized = request.SerializeToString()
+        return b"\x00" + len(serialized).to_bytes(4, "big") + serialized
+
+    @staticmethod
+    def _grpc_web_message(content: bytes, message_class: Any) -> Any | None:
+        """Parse the protobuf message out of a gRPC-Web response body."""
+        if len(content) <= 5:
+            return None
+        message_length = int.from_bytes(content[1:5], "big")
+        message = message_class()
+        message.ParseFromString(content[5 : 5 + message_length])
+        return message

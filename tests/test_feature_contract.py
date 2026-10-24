@@ -110,33 +110,12 @@ async def test_entity_metadata_matches_the_contract(hass: Any, config_entry: Any
         assert str(entry.entity_category) == str(item["entity_category"]), entry.entity_id
 
 
-async def test_buttons_are_present_and_wired(hass: Any, config_entry: Any, cloud: Any) -> None:
-    """Every button exists per device type and sends its own protobuf request."""
-    coordinator = hass.data[DOMAIN][config_entry.entry_id]
-    sent: list[tuple[str, str, str]] = []
-
-    async def fake_send(target_id: str, field: str, data: Any) -> bool:
-        sent.append((target_id, field, type(data).__name__))
-        return True
-
-    coordinator.async_send_command = fake_send
-
-    for button in SNAPSHOT["buttons"]:
-        for dev_type in button["dev_types"]:
-            target = cloud.terminal_target if dev_type == "dish" else cloud.router_target
-            entry = next(
-                item
-                for item in registry_entries(hass)
-                if item.domain == "button"
-                and item.unique_id.endswith(f"_{button['key']}")
-                and item.unique_id.startswith(f"{config_entry.entry_id}_{target}_")
-            )
-            sent.clear()
-            await hass.services.async_call(
-                "button", "press", {"entity_id": entry.entity_id}, blocking=True
-            )
-            await hass.async_block_till_done()
-            assert sent == [(target, button["request_field"], button["request_type"])], button
+async def test_only_restart_buttons_exist(hass: Any, config_entry: Any) -> None:
+    """One command entity per device, and no other button."""
+    assert [button["key"] for button in SNAPSHOT["buttons"]] == ["reboot"]
+    buttons = [state.entity_id for state in hass.states.async_all() if state.domain == "button"]
+    assert len(buttons) == 2
+    assert all(entity_id.endswith("_reboot") for entity_id in buttons)
 
 
 async def test_event_types_match_the_contract(hass: Any, config_entry: Any) -> None:
