@@ -132,8 +132,17 @@ SENSOR_DESCRIPTIONS: tuple[StarlinkSensorEntityDescription, ...] = (
         native_unit_of_measurement=UnitOfInformation.GIGABYTES,
         device_class=SensorDeviceClass.DATA_SIZE,
         state_class=SensorStateClass.TOTAL_INCREASING,
-        value_fn=lambda d: d.get(DATA_USAGE, {}).get("total_gb"),
+        # Show the big figure, not 650.689: Home Assistant rounds the display
+        # while the state keeps the exact value (also exposed as an attribute).
+        suggested_display_precision=0,
+        # The state is the big figure; the exact value stays as an attribute.
+        value_fn=lambda d: (
+            round(d[DATA_USAGE]["total_gb"])
+            if (d.get(DATA_USAGE) or {}).get("total_gb") is not None
+            else None
+        ),
         attr_fn=lambda d: {
+            "total_gb_exact": d.get(DATA_USAGE, {}).get("total_gb"),
             "billing_cycle_start": d.get(DATA_USAGE, {}).get("cycle_start"),
             "billing_cycle_end": d.get(DATA_USAGE, {}).get("cycle_end"),
             "plan_bucket": d.get(DATA_USAGE, {}).get("bucket"),

@@ -15,7 +15,7 @@ from .conftest import find_entity
 @pytest.mark.parametrize(
     ("suffix", "contains", "expected"),
     [
-        ("_data_usage_total", None, "12.34"),
+        ("_data_usage_total", None, "12"),
         ("_state", "dish", "CONNECTED"),
         ("_uptime", "dish", "24.0"),
         ("_downlink_throughput", None, "184.0"),
@@ -51,6 +51,7 @@ async def test_data_usage_attributes(hass: Any, config_entry: Any) -> None:
     assert state.attributes["plan_bucket"] == "Priority"
     assert state.attributes["usage_limit_gb"] == 50
     assert state.attributes["daily_usage_gb"] == [1.2, 0.8, 2.4, 0.4, 3.1]
+    assert state.attributes["total_gb_exact"] == 12.34
     assert state.attributes["usage_source"] == "annotated"
     assert state.attributes["usage_field"] == "totalAmountGB"
 
