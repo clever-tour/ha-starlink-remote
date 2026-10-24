@@ -191,6 +191,7 @@
     },
     {
       "dev_types": [
+        "dish",
         "router"
       ],
       "device_class": "power",

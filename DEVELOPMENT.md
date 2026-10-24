@@ -51,6 +51,23 @@ with `POST /__scenario`, nudge a value with `POST /__mutate`
 `docker compose -f docker-compose.dev.yml up` runs the real Home Assistant
 against the same mock on port 8123.
 
+## Power sensor
+
+Two sources, both capability-gated:
+
+- **Dish:** newer firmware appends a per-second power series to `GetHistory`
+  (900 float32 values = the 15-minute window the app averages). The schema
+  shipped here predates that field, so the array is recognised by shape (an
+  unknown length-delimited field with 600-1200 plausible watt values) and
+  averaged; `samples`, `window_minutes`, `min_w`, `max_w` are attributes.
+  Verified live: 18.2 W average over 900 samples, matching the app's "18 W,
+  average, last 15 minutes".
+- **Router:** `poe_stats.poe_power` when the router powers the dish over PoE.
+
+No entity is created when neither source reports, so there is no permanent
+`unknown`. Mock coverage: the dish history carries the series (`power_samples`),
+and the `router_power` scenario adds PoE stats.
+
 ## Session handling
 
 The browser cookie carries short-lived access tokens and a longer-lived SSO

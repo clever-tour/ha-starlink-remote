@@ -7,6 +7,7 @@ actually reads are built here.
 """
 from __future__ import annotations
 
+import struct
 from typing import Any
 
 from custom_components.starlink_remote.spacex.api.device import (
@@ -20,6 +21,24 @@ from custom_components.starlink_remote.spacex.api.device.wifi_util_pb2 import Po
 
 #: Service name the integration posts to, also used to recognise the request.
 GRPC_PATH = "/api/SpaceX.API.Device.Device/Handle"
+
+
+def _varint(value: int) -> bytes:
+    """Encode a protobuf varint."""
+    out = bytearray()
+    while True:
+        byte = value & 0x7F
+        value >>= 7
+        if value:
+            out.append(byte | 0x80)
+        else:
+            out.append(byte)
+            return bytes(out)
+
+
+def _field(number: int, payload: bytes) -> bytes:
+    """Encode one length-delimited protobuf field."""
+    return _varint((number << 3) | 2) + _varint(len(payload)) + payload
 
 
 def frame(message: Any) -> bytes:
@@ -93,8 +112,19 @@ def dish_status(
     return frame(response)
 
 
-def dish_history(*, outages: list[dict[str, Any]] | None = None) -> bytes:
-    """Return a framed ``dish_get_history`` response."""
+def dish_history(
+    *,
+    outages: list[dict[str, Any]] | None = None,
+    power_samples: int = 0,
+    power_watts: float = 18.0,
+) -> bytes:
+    """Return a framed ``dish_get_history`` response.
+
+    ``power_samples`` adds the per-second power series newer firmware reports
+    (900 values = the 15-minute window the app averages). The field number is
+    not in the shipped schema; the integration recognises it by shape, exactly
+    as it has to in production.
+    """
     response = device_pb2.Response(
         dish_get_history=dish_pb2.DishGetHistoryResponse(
             current=3,
@@ -113,7 +143,18 @@ def dish_history(*, outages: list[dict[str, Any]] | None = None) -> bytes:
             ],
         )
     )
+    if power_samples:
+        inner = response.dish_get_history.SerializeToString()
+        values = [power_watts + ((index % 7) - 3) * 0.4 for index in range(power_samples)]
+        inner += _field(1010, struct.pack(f"<{len(values)}f", *values))
+        number = device_pb2.Response.DESCRIPTOR.fields_by_name["dish_get_history"].number
+        return _frame_raw(_field(number, inner))
     return frame(response)
+
+
+def _frame_raw(payload: bytes) -> bytes:
+    """Frame raw protobuf bytes as a gRPC-Web data frame."""
+    return b"\x00" + len(payload).to_bytes(4, "big") + payload
 
 
 def wifi_status(

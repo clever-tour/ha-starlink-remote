@@ -104,13 +104,16 @@ async def test_diagnostics_redacts_the_cookie(hass: Any, config_entry: Any) -> N
     assert diagnostics["coordinator"]["service_lines_available"] is True
 
 
-async def test_power_sensor_only_exists_when_reported(
+async def test_router_power_sensor_only_exists_when_reported(
     hass: Any, config_entry: Any, cloud: Cloud
 ) -> None:
-    """A bypassed router reports no PoE power, so no power entity is created."""
-    assert not [
-        state for state in hass.states.async_all("sensor") if state.entity_id.endswith("_power")
-    ], "power entity created without PoE stats"
+    """A bypassed router reports no PoE power, so it gets no power entity."""
+    router_power = [
+        state
+        for state in hass.states.async_all("sensor")
+        if state.entity_id.endswith("_power") and "router" in state.entity_id
+    ]
+    assert router_power == [], "router power entity created without PoE stats"
 
 
 async def test_power_sensor_reads_poe_watts(hass: Any, starlink: Cloud) -> None:
@@ -121,9 +124,27 @@ async def test_power_sensor_reads_poe_watts(hass: Any, starlink: Cloud) -> None:
     await setup_entry(hass, entry_id="power")
 
     power = [
-        state for state in hass.states.async_all("sensor") if state.entity_id.endswith("_power")
+        state
+        for state in hass.states.async_all("sensor")
+        if state.entity_id.endswith("_power") and "router" in state.entity_id
     ]
     assert len(power) == 1
     assert power[0].state == "48.5"
     assert power[0].attributes["unit_of_measurement"] == "W"
     assert power[0].attributes["device_class"] == "power"
+
+
+async def test_dish_power_from_the_history_series(
+    hass: Any, config_entry: Any, cloud: Cloud
+) -> None:
+    """The dish's power series is averaged exactly like the app's 15-minute tile."""
+    power = [
+        state
+        for state in hass.states.async_all("sensor")
+        if state.entity_id.endswith("_power") and "dish" in state.entity_id
+    ]
+    assert len(power) == 1
+    assert power[0].state == "18.0"
+    assert power[0].attributes["unit_of_measurement"] == "W"
+    assert power[0].attributes["samples"] == 900
+    assert power[0].attributes["window_minutes"] == 15.0

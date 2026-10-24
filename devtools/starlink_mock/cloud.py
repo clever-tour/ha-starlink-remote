@@ -95,6 +95,8 @@ class DishState:
     tilt: float = 12.4
     disablement_code: str = "OKAY"
     stow_requested: bool = False
+    #: Number of per-second power samples the dish reports in its history.
+    power_samples: int = 900
     hardware: str = "rev4_prod1"
     software: str = "2026.09.12.mr12345"
     alerts: dict[str, bool] = field(default_factory=dict)
@@ -482,7 +484,9 @@ class Cloud:
                     )
                 )
             if message_type == "get_history":
-                return _grpc_response(grpc.dish_history(outages=self.outages))
+                return _grpc_response(
+                    grpc.dish_history(outages=self.outages, power_samples=self.dish.power_samples)
+                )
         else:
             if message_type == "get_status":
                 return _grpc_response(

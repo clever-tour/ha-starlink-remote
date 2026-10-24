@@ -15,6 +15,7 @@ import io
 import logging
 import os
 import re
+import struct
 import time
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -87,9 +88,29 @@ _USAGE_KEY_HINTS = frozenset(
 #: not implemented anywhere in the component.
 ALLOWED_GRPC_REQUESTS = frozenset({"get_status", "get_history", "reboot"})
 
+#: The power series added by newer dish firmware: a repeated float field in the
+#: history message, one sample per second, 15 minutes = 900 values. The schema
+#: shipped here predates the field, so it is found by shape rather than number:
+#: an unknown length-delimited field whose payload is 600-1200 plausible watts.
+POWER_SAMPLE_MIN = 600
+POWER_SAMPLE_MAX = 1200
+POWER_VALUE_MAX = 400.0
+
 #: Bounds for the debug payload skeleton: keeps the diagnostic line small.
 _SHAPE_MAX_ENTRIES = 80
 _SHAPE_MAX_DEPTH = 7
+
+
+def _read_varint(buffer: bytes, position: int) -> tuple[int, int]:
+    """Read a protobuf varint; returns ``(value, new_position)``."""
+    result = shift = 0
+    while True:
+        byte = buffer[position]
+        position += 1
+        result |= (byte & 0x7F) << shift
+        if not byte & 0x80:
+            return result, position
+        shift += 7
 
 
 def development_cookie_file() -> str:
@@ -1072,6 +1093,57 @@ class StarlinkCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 return record
         return None
 
+    @staticmethod
+    def _power_from_history(history: Any) -> dict[str, Any] | None:
+        """Return the power series carried by a history message, if present.
+
+        Newer firmware adds a repeated float field with one sample per second
+        (900 values for the 15-minute window the app averages). The field number
+        is not in the schema this integration ships, so the array is recognised
+        by shape: an unknown length-delimited field of 600-1200 float32 values in
+        a physically plausible range. Anything ambiguous is ignored.
+        """
+        try:
+            raw = history.SerializeToString()
+        except Exception:
+            return None
+        known = {field.number for field in history.DESCRIPTOR.fields}
+
+        position = 0
+        while position < len(raw):
+            key, position = _read_varint(raw, position)
+            number, wire = key >> 3, key & 7
+            if wire == 0:
+                _, position = _read_varint(raw, position)
+                continue
+            if wire == 1:
+                position += 8
+                continue
+            if wire == 5:
+                position += 4
+                continue
+            if wire != 2:
+                return None
+            length, position = _read_varint(raw, position)
+            payload = raw[position : position + length]
+            position += length
+            if number in known or length % 4 or not POWER_SAMPLE_MIN <= length // 4 <= POWER_SAMPLE_MAX:
+                continue
+            values = struct.unpack(f"<{length // 4}f", payload)
+            if not all(0.0 <= value <= POWER_VALUE_MAX for value in values):
+                continue
+            average = sum(values) / len(values)
+            if not 1.0 <= average <= 300.0:
+                continue
+            return {
+                "average_w": round(average, 1),
+                "min_w": round(min(values), 1),
+                "max_w": round(max(values), 1),
+                "samples": len(values),
+                "window_minutes": round(len(values) / 60, 1),
+            }
+        return None
+
     async def _async_update_data(self) -> dict[str, Any]:
         """Perform the periodic update cycle."""
         await self.hass.async_add_executor_job(self._refresh_session)
@@ -1167,10 +1239,13 @@ class StarlinkCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                         message_history.WhichOneof("response") if message_history else None
                     )
                     if response_type_history:
+                        history_message = getattr(message_history, response_type_history)
                         device_data["history"] = MessageToDict(
-                            getattr(message_history, response_type_history),
-                            preserving_proto_field_name=True,
+                            history_message, preserving_proto_field_name=True
                         )
+                        power = self._power_from_history(history_message)
+                        if power is not None:
+                            device_data["power"] = power
 
                 data[DATA_DEVICES][target_id] = device_data
                 _LOGGER.debug("Poll succeeded for %s (%s)", target_id, device_type)

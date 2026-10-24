@@ -292,9 +292,18 @@ SENSOR_DESCRIPTIONS: tuple[StarlinkSensorEntityDescription, ...] = (
         device_class=SensorDeviceClass.POWER,
         state_class=SensorStateClass.MEASUREMENT,
         icon="mdi:flash",
-        value_fn=lambda d: (d.get("status", {}).get("poe_stats", {}) or {}).get("poe_power"),
+        value_fn=lambda d: (
+            (d.get("status", {}).get("poe_stats", {}) or {}).get("poe_power")
+            if d.get("type") == "router"
+            else (d.get("power", {}) or {}).get("average_w")
+        ),
+        attr_fn=lambda d: {
+            key: value
+            for key, value in (d.get("power", {}) or {}).items()
+            if key != "average_w"
+        },
         optional=True,
-        dev_types=("router",),
+        dev_types=("dish", "router"),
     ),
     # Router only.
     StarlinkSensorEntityDescription(

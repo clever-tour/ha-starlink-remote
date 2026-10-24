@@ -19,7 +19,7 @@ Counts: **20 entities**, **1 buttons**, **8 event types**, **17 flow steps**, **
 | Last Event `last_event` | dish, router | - | - | - | diagnostic |
 | Obstruction Fraction `obstruction_fraction` | dish | % | - | measurement | - |
 | Ping Latency `ping_latency` | dish | ms | duration | measurement | - |
-| Power `power` | router | W | power | measurement | - |
+| Power `power` | dish, router | W | power | measurement | - |
 | Searching Events `searching_events` | dish | - | - | measurement | diagnostic |
 | State `state` | dish, router | - | - | - | - |
 | Tilt Angle `tilt_angle` | dish | ° | - | measurement | diagnostic |
