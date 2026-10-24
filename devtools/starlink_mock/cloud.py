@@ -33,6 +33,7 @@ SCENARIOS = (
     "usage_fallback_export",
     "multi_service_line",
     "router_power",
+    "expired_access_cookie",
 )
 
 #: Account number the mock acknowledges (it goes into the config entry id).
@@ -43,6 +44,9 @@ TERMINAL_UUID = "01020304-0506-0708-090a-0b0c0d0e0f10"
 #: The account API reports the same terminal under its uuid.
 TERMINAL_ID = TERMINAL_UUID
 ROUTER_ID = "0a1b2c3d4e5f6a7b8c9d0e0f"
+
+#: Bearer token the mock mints from a live session.
+BEARER_TOKEN = "mock-bearer-token-0123456789abcdef"
 
 #: A syntactically valid browser cookie the integration accepts as live.
 VALID_COOKIE = (
@@ -403,6 +407,22 @@ class Cloud:
 
         if route == "auth":
             return _json_response(200, {"authenticated": True, "user": "mock-user"})
+        if route == "token_refresh":
+            return _json_response(
+                200,
+                {
+                    "accessToken": BEARER_TOKEN,
+                    "expiresIn": 3600,
+                    "tokenType": "Bearer",
+                },
+            )
+        # The cookie's access token can be stale; only the minted bearer works.
+        if (
+            self.scenario == "expired_access_cookie"
+            and route in ("service_lines", "data_usage", "telemetry", "usage_export", "grpc")
+            and headers.get("authorization") != f"Bearer {BEARER_TOKEN}"
+        ):
+            return _json_response(401, {"error": "token_expired"})
         if route == "service_lines":
             return _json_response(200, self.service_lines())
         if route == "usage_export":
@@ -497,6 +517,8 @@ def _route(path: str) -> str:
         return "portal"
     if "auth-rp/auth/user" in path:
         return "auth"
+    if "auth/auth/refresh-token" in path:
+        return "token_refresh"
     if "data-usage/export" in path:
         return "usage_export"
     if "webagg/v2/accounts/service-lines" in path:

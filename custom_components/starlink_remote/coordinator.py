@@ -40,6 +40,7 @@ from .const import (
     STARLINK_DEVICE_TELEMETRY,
     STARLINK_PORTAL_HOME,
     STARLINK_TELEMETRYAGG_DATA_USAGE,
+    STARLINK_TOKEN_REFRESH,
     STARLINK_WEB_SERVICE_LINES,
     UA,
     USAGE_SOURCE_ANNOTATED,
@@ -306,6 +307,10 @@ class StarlinkCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._alerts_cleared = False
 
         self._client: httpx.Client | None = None
+        # Bearer token minted from the SSO cookie; the cookie's access tokens
+        # expire long before the session does (see _refresh_bearer).
+        self._bearer_token: str = ""
+        self._bearer_valid_until: float = 0.0
 
         super().__init__(
             hass,
@@ -328,16 +333,83 @@ class StarlinkCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
     @property
     def _session_headers(self) -> dict[str, str]:
-        """Return the browser-like headers that carry the session cookie."""
-        return {
+        """Return the headers that carry the session (cookie + bearer token)."""
+        headers = {
             "User-Agent": UA,
             "cookie": self._raw_cookie,
             "x-xsrf-token": self._xsrf_token,
         }
+        if self._bearer_token and time.time() < self._bearer_valid_until:
+            headers["Authorization"] = f"Bearer {self._bearer_token}"
+        return headers
+
+    def _refresh_bearer(self) -> bool:
+        """Mint a bearer token from the SSO cookie (SyncWorker).
+
+        The access cookies the browser hands out expire within minutes while the
+        SSO session stays valid; the web app calls this endpoint to keep working,
+        and both the REST APIs and gRPC-Web accept the resulting token. Without
+        it, a perfectly good session shows up as ``token_expired``.
+        """
+        if not self._client or not self._raw_cookie:
+            return False
+        try:
+            response = self._client.get(
+                STARLINK_TOKEN_REFRESH,
+                headers={
+                    "User-Agent": UA,
+                    "cookie": self._raw_cookie,
+                    "accept": "application/json",
+                    "origin": "https://starlink.com",
+                    "referer": "https://starlink.com/account/home",
+                },
+            )
+        except httpx.HTTPError as err:
+            _LOGGER.debug("Token refresh failed: %s", err, exc_info=True)
+            return False
+        if response.status_code != 200:
+            _LOGGER.debug("Token refresh returned HTTP %s", response.status_code)
+            return False
+        try:
+            payload = response.json()
+        except ValueError:
+            _LOGGER.debug("Token refresh body is not JSON")
+            return False
+        token = payload.get("accessToken")
+        if not isinstance(token, str) or len(token) < 20:
+            _LOGGER.debug("Token refresh carried no access token")
+            return False
+        try:
+            lifetime = int(payload.get("expiresIn") or 0)
+        except (TypeError, ValueError):
+            lifetime = 0
+        self._bearer_token = token
+        # Renew a minute early so a poll never races the expiry.
+        self._bearer_valid_until = time.time() + max(lifetime - 60, 30)
+        _LOGGER.debug("Minted a bearer token valid for %s s", lifetime)
+        return True
+
+    def _request(self, method: str, url: str, **kwargs: Any) -> httpx.Response:
+        """Send a request, refreshing the bearer token once when it expired."""
+        if self._client is None:
+            raise RuntimeError("HTTP client is not initialised")
+        headers = {**self._session_headers, **kwargs.pop("headers", {})}
+        response = self._client.request(method, url, headers=headers, **kwargs)
+        if self._auth_lost(response) and self._refresh_bearer():
+            headers = {**self._session_headers, **kwargs.pop("headers", {})}
+            response = self._client.request(method, url, headers=headers, **kwargs)
+        return response
+
+    def _auth_lost(self, response: httpx.Response) -> bool:
+        """Return True when a response says the access token is not accepted."""
+        if response.status_code == 401:
+            return True
+        return "token_expired" in response.text[:200]
 
     async def _async_setup(self) -> None:
         """Load persisted state and prime the session (runs once per setup)."""
         await self.hass.async_add_executor_job(self._init_client_and_load_data)
+        await self.hass.async_add_executor_job(self._refresh_bearer)
         await self.hass.async_add_executor_job(self._refresh_session)
         await self.hass.async_add_executor_job(self._discover_hardware)
 
@@ -535,6 +607,10 @@ class StarlinkCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             _LOGGER.debug("Service-lines fetch failed: %s", err, exc_info=True)
             return
 
+        if self._auth_lost(response) and self._refresh_bearer():
+            response = self._client.get(
+                STARLINK_WEB_SERVICE_LINES, headers=self._session_headers
+            )
         if response.status_code != 200:
             _LOGGER.debug("Service-lines fetch returned HTTP %s", response.status_code)
             return
@@ -698,11 +774,11 @@ class StarlinkCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         if not self._client:
             return None
         try:
-            response = self._client.get(
+            response = self._request(
+                "GET",
                 STARLINK_TELEMETRYAGG_DATA_USAGE.format(
                     account=account, service_line=service_line
                 ),
-                headers=self._session_headers,
             )
         except httpx.HTTPError as err:
             _LOGGER.debug("Data usage fetch failed: %s", err, exc_info=True)
@@ -833,9 +909,10 @@ class StarlinkCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         account, _ = ids
 
         try:
-            response = self._client.get(
+            response = self._request(
+                "GET",
                 STARLINK_DATA_USAGE_EXPORT.format(account=account),
-                headers={**self._session_headers, "accept": "text/csv"},
+                headers={"accept": "text/csv"},
             )
         except httpx.HTTPError as err:
             _LOGGER.debug("Data-usage export failed: %s", err, exc_info=True)
@@ -935,9 +1012,9 @@ class StarlinkCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         account, _ = ids
 
         try:
-            response = self._client.post(
+            response = self._request(
+                "POST",
                 STARLINK_DEVICE_TELEMETRY,
-                headers=self._session_headers,
                 json={"accountNumber": account},
             )
         except httpx.HTTPError as err:
@@ -1012,13 +1089,6 @@ class StarlinkCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             return {DATA_DEVICES: {}}
 
         data: dict[str, Any] = {DATA_DEVICES: {}}
-        headers = {
-            **self._session_headers,
-            "origin": "https://www.starlink.com",
-            "referer": "https://www.starlink.com/account/home",
-            "content-type": "application/grpc-web+proto",
-            "x-grpc-web": "1",
-        }
 
         for target_id in list(self.discovered_ids):
             device_type = "dish" if target_id.startswith("ut") else "router"
@@ -1030,9 +1100,15 @@ class StarlinkCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             try:
                 # 1. STATUS (POST is the gRPC-Web transport; the request kind
                 # is a read and is checked in _grpc_web_frame)
-                response = self._client.post(
+                response = self._request(
+                    "POST",
                     STARLINK_API_URL,
-                    headers=headers,
+                    headers={
+                        "origin": "https://www.starlink.com",
+                        "referer": "https://www.starlink.com/account/home",
+                        "content-type": "application/grpc-web+proto",
+                        "x-grpc-web": "1",
+                    },
                     content=self._grpc_web_frame(
                         Request(target_id=target_id, get_status=GetStatusRequest())
                     ),
@@ -1071,9 +1147,15 @@ class StarlinkCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                                 device_data[DATA_WIFI_CLIENTS] = clients
 
                 # 2. HISTORY
-                response_history = self._client.post(
+                response_history = self._request(
+                    "POST",
                     STARLINK_API_URL,
-                    headers=headers,
+                    headers={
+                        "origin": "https://www.starlink.com",
+                        "referer": "https://www.starlink.com/account/home",
+                        "content-type": "application/grpc-web+proto",
+                        "x-grpc-web": "1",
+                    },
                     content=self._grpc_web_frame(
                         Request(target_id=target_id, get_history=GetHistoryRequest())
                     ),

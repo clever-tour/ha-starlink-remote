@@ -36,6 +36,7 @@ SCENARIOS = {
     "usage_fallback_telemetry": "aggregate refuses the account: telemetry byte counters used",
     "usage_fallback_export": "aggregate refuses the account: data-block CSV used",
     "multi_service_line": "two service lines: usage summed across both",
+    "expired_access_cookie": "access cookie expired: bearer token minted and retried",
     "router_power": "router reports PoE power draw (non-bypassed kit)",
     "degraded": "outages, alerts and poor link figures",
 }
@@ -54,6 +55,7 @@ SCENARIO_EXPECTATIONS = {
     "usage_fallback_telemetry": "full",
     "usage_fallback_export": "full",
     "multi_service_line": "full",
+    "expired_access_cookie": "full",
     "router_power": "full",
     "degraded": "full",
 }

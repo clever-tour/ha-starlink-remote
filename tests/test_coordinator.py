@@ -79,6 +79,20 @@ async def test_account_data_usage(hass: Any, config_entry: Any) -> None:
     assert usage["lines"] == 1
 
 
+async def test_expired_access_cookie_is_retried_with_a_bearer_token(
+    hass: Any, config_entry: Any, cloud: Cloud
+) -> None:
+    """A live SSO cookie with an expired access token still polls."""
+    cloud.apply_scenario("expired_access_cookie")
+    coordinator = _coordinator(hass, config_entry)
+    await _refresh(hass, coordinator)
+
+    assert coordinator._bearer_token
+    assert coordinator.data[DATA_USAGE]["total_gb"] == 12.34
+    devices = coordinator.data[DATA_DEVICES]
+    assert devices[cloud.terminal_target]["status"]["state"] == "CONNECTED"
+
+
 async def test_usage_sums_every_service_line(
     hass: Any, config_entry: Any, cloud: Cloud
 ) -> None:

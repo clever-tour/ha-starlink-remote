@@ -6,7 +6,7 @@ drift from the code: `make features-check` fails when a feature appears,
 disappears or changes shape without this file and `devtools/features/snapshot.json`
 being regenerated.
 
-Counts: **20 entities**, **1 buttons**, **8 event types**, **17 flow steps**, **12 mock scenarios**.
+Counts: **20 entities**, **1 buttons**, **8 event types**, **17 flow steps**, **13 mock scenarios**.
 
 ## Sensors
 
@@ -107,6 +107,7 @@ Counts: **20 entities**, **1 buttons**, **8 event types**, **17 flow steps**, **
 | `usage_fallback_telemetry` | full | aggregate refuses the account: telemetry byte counters used |
 | `usage_fallback_export` | full | aggregate refuses the account: data-block CSV used |
 | `multi_service_line` | full | two service lines: usage summed across both |
+| `expired_access_cookie` | full | access cookie expired: bearer token minted and retried |
 | `router_power` | full | router reports PoE power draw (non-bypassed kit) |
 | `degraded` | full | outages, alerts and poor link figures |
 

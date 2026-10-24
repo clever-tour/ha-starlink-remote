@@ -51,6 +51,20 @@ with `POST /__scenario`, nudge a value with `POST /__mutate`
 `docker compose -f docker-compose.dev.yml up` runs the real Home Assistant
 against the same mock on port 8123.
 
+## Session handling
+
+The browser cookie carries short-lived access tokens and a longer-lived SSO
+session. When the access token is rejected (`401 token_expired`) the coordinator
+mints a bearer token with `GET starlink.com/api/auth/auth/refresh-token` and
+retries the request with `Authorization: Bearer …`; the REST account APIs and
+the gRPC-Web device endpoint both accept it. The cookie in the config entry stays
+the source of truth, so nothing has to be re-pasted when only the access token
+aged out. The connection log in the dialogs does the same refresh, which is why a
+valid SSO cookie shows a live session even after the access token expired.
+
+Mock scenario `expired_access_cookie` reproduces it (cookie 401s, minted bearer
+succeeds) and is covered by both the coordinator and flow tests.
+
 ## Feature contract
 
 `FEATURES.md` is the researched feature list: every sensor, binary sensor,

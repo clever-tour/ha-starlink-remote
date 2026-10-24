@@ -81,6 +81,11 @@ STARLINK_DATA_USAGE_EXPORT = (
     "https://starlink.com/api/webagg/v1/public/data-usage/export?accountNumber={account}"
 )
 
+#: Mints a short-lived bearer token from a live SSO cookie. The browser access
+#: cookies expire long before the session does; this is how the web app keeps
+#: working, and the same token is accepted by the REST APIs and gRPC-Web.
+STARLINK_TOKEN_REFRESH = "https://starlink.com/api/auth/auth/refresh-token"
+
 #: Portal page the session is primed against and scraped for hardware ids.
 STARLINK_PORTAL_HOME = "https://www.starlink.com/account/home"
 
@@ -109,3 +114,4 @@ if DEV_BASE_URL:  # pragma: no cover - only ever active in a development setup
     STARLINK_AUTH_URL = _dev_url(STARLINK_AUTH_URL)
     STARLINK_PORTAL_HOME = _dev_url(STARLINK_PORTAL_HOME)
     STARLINK_DATA_USAGE_EXPORT = _dev_url(STARLINK_DATA_USAGE_EXPORT)
+    STARLINK_TOKEN_REFRESH = _dev_url(STARLINK_TOKEN_REFRESH)

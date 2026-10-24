@@ -80,3 +80,12 @@ def test_phases_are_never_logged_twice(starlink: Cloud) -> None:
         assert [result.key for result in probe.results] == ["parse"]
     finally:
         probe.close()
+
+
+def test_expired_access_cookie_is_refreshed_during_the_probe(starlink: Cloud) -> None:
+    """The dialog also mints a bearer token instead of reporting a dead session."""
+    starlink.apply_scenario("expired_access_cookie")
+    probe = run_probe()
+
+    assert probe.error is None
+    assert all(result.ok for result in probe.results)

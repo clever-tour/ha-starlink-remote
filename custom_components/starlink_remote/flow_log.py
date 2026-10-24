@@ -29,7 +29,13 @@ from urllib.parse import urlparse
 import httpx
 
 from . import session
-from .const import STARLINK_AUTH_URL, STARLINK_PORTAL_HOME, STARLINK_WEB_SERVICE_LINES, UA
+from .const import (
+    STARLINK_AUTH_URL,
+    STARLINK_PORTAL_HOME,
+    STARLINK_TOKEN_REFRESH,
+    STARLINK_WEB_SERVICE_LINES,
+    UA,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -120,6 +126,8 @@ class CookieProbe:
         )
         self._service_lines: Any = None
         self._portal_html = ""
+        # Bearer token minted from the SSO cookie when the access cookie expired.
+        self._bearer = ""
 
     # -- lifecycle ---------------------------------------------------------
 
@@ -232,17 +240,42 @@ class CookieProbe:
             warning=rotated == 0,
         )
 
+    def _mint_bearer(self) -> bool:
+        """Ask the portal for a bearer token from the SSO cookie."""
+        try:
+            response = self._client.get(
+                STARLINK_TOKEN_REFRESH,
+                headers={
+                    "User-Agent": UA,
+                    "cookie": self.cookie,
+                    "accept": "application/json",
+                    "origin": "https://starlink.com",
+                    "referer": "https://starlink.com/account/home",
+                },
+            )
+        except httpx.HTTPError:
+            return False
+        if response.status_code != 200:
+            return False
+        try:
+            token = response.json().get("accessToken")
+        except ValueError:
+            return False
+        self._bearer = token if isinstance(token, str) else ""
+        return bool(self._bearer)
+
     def _phase_account(self) -> PhaseResult:
         """Ask the account API for the service lines and judge the answer."""
         started = time.perf_counter()
-        response = self._client.get(
-            STARLINK_WEB_SERVICE_LINES,
-            headers={
-                "User-Agent": UA,
-                "x-xsrf-token": session.xsrf_token(self._client, self.cookie),
-                **_API_HEADERS,
-            },
-        )
+        headers = {
+            "User-Agent": UA,
+            "x-xsrf-token": session.xsrf_token(self._client, self.cookie),
+            **_API_HEADERS,
+        }
+        response = self._client.get(STARLINK_WEB_SERVICE_LINES, headers=headers)
+        if response.status_code == 401 and self._mint_bearer():
+            headers = {**headers, "Authorization": f"Bearer {self._bearer}"}
+            response = self._client.get(STARLINK_WEB_SERVICE_LINES, headers=headers)
         detail = (
             f"GET /api/webagg/v2/service-lines → HTTP {response.status_code}, "
             f"{len(response.content)} bytes"
