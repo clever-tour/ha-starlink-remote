@@ -101,15 +101,22 @@ def scan_history(root: Path, limit: int = 400_000) -> list[str]:
     except OSError:
         return []
     findings: list[str] = []
+    current_path = ""
     for line in log[:limit].splitlines():
+        if line.startswith("+++ b/"):
+            current_path = line[6:]
+            continue
         if not line.startswith(("+", "-")) or line.startswith(("+++", "---")):
             continue
         for name, pattern in RULES:
+            allowed = RULE_PATH_ALLOWLIST.get(name, ())
+            if any(current_path.startswith(prefix) for prefix in allowed):
+                continue
             for match in pattern.finditer(line):
                 value = match.group(1) if match.groups() else match.group(0)
                 if PLACEHOLDER.match(value):
                     continue
-                findings.append(f"history: {name} -> {redact(value)}")
+                findings.append(f"history: {current_path}: {name} -> {redact(value)}")
     return sorted(set(findings))
 
 
