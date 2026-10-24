@@ -76,6 +76,24 @@ async def test_account_data_usage(hass: Any, config_entry: Any) -> None:
     assert usage["source"] == USAGE_SOURCE_ANNOTATED
     assert usage["field"] == "totalAmountGB"
     assert usage["daily_gb"] == [1.2, 0.8, 2.4, 0.4, 3.1]
+    assert usage["lines"] == 1
+
+
+async def test_usage_sums_every_service_line(
+    hass: Any, config_entry: Any, cloud: Cloud
+) -> None:
+    """An account with two service lines gets the total of both, not of the first."""
+    cloud.apply_scenario("multi_service_line")
+    coordinator = _coordinator(hass, config_entry)
+    # Drop the cached inventory so the second line is discovered now (the
+    # service-lines payload is cached for an hour in production).
+    coordinator._service_lines = None
+    coordinator._service_lines_read_at = 0.0
+    await _refresh(hass, coordinator)
+
+    usage = coordinator.data[DATA_USAGE]
+    assert usage["total_gb"] == 13.84
+    assert usage["lines"] == 2
 
 
 async def test_zero_cycle_total_falls_back_to_the_bucket_lines(

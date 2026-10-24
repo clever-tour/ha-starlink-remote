@@ -604,21 +604,31 @@ class StarlinkCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         return round(value, 3)
 
     def _service_line_ids(self) -> tuple[str, str] | None:
-        """Return the account reference id and service line number of this entry.
+        """Return the account reference id and first service line number.
 
-        Both come from the cached service-lines payload and are the path
-        parameters the account APIs take.
+        Used where the API is account-scoped (telemetry); the data-usage reader
+        uses :meth:`_all_service_line_ids` instead.
+        """
+        ids = self._all_service_line_ids()
+        return ids[0] if ids else None
+
+    def _all_service_line_ids(self) -> list[tuple[str, str]]:
+        """Return the account reference id and service line of every line.
+
+        An account can hold several service lines; reading only the first one
+        under-reported the total for those accounts, which is one of the
+        reasons users saw a wrong or missing figure.
         """
         if not self._service_lines:
-            return None
+            return []
         results = (self._service_lines.get("content") or {}).get("results") or []
-        if not results:
-            return None
-        account = results[0].get("accountReferenceId")
-        service_line = results[0].get("serviceLineNumber")
-        if not account or not service_line:
-            return None
-        return str(account), str(service_line)
+        ids: list[tuple[str, str]] = []
+        for result in results:
+            account = result.get("accountReferenceId")
+            service_line = result.get("serviceLineNumber")
+            if account and service_line:
+                ids.append((str(account), str(service_line)))
+        return ids
 
     @staticmethod
     def _current_billing_cycle(
@@ -655,11 +665,38 @@ class StarlinkCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         breakdown. Read from the account API only - the per-device gRPC polls
         cannot produce it and the service-lines payload does not hold it.
         """
-        ids = self._service_line_ids()
-        if not self._client or ids is None:
+        ids = self._all_service_line_ids()
+        if not self._client or not ids:
             return None
-        account, service_line = ids
+        readings = [
+            self._usage_for_service_line(account, service_line)
+            for account, service_line in ids
+        ]
+        readings = [reading for reading in readings if reading is not None]
+        if not readings:
+            return None
+        usage = readings[0]
+        if len(readings) > 1:
+            usage = dict(usage)
+            usage["total_gb"] = round(sum(item["total_gb"] for item in readings), 3)
+            usage["lines"] = len(readings)
+            _LOGGER.debug(
+                "Data usage: %.3f GB summed over %d service lines",
+                usage["total_gb"],
+                len(readings),
+            )
+        return usage
 
+    def _usage_for_service_line(
+        self, account: str, service_line: str
+    ) -> dict[str, Any] | None:
+        """Return the annotated usage of one service line, or None.
+
+        Raises nothing: an account with several lines keeps the lines that
+        answered instead of losing the whole figure to one failing line.
+        """
+        if not self._client:
+            return None
         try:
             response = self._client.get(
                 STARLINK_TELEMETRYAGG_DATA_USAGE.format(
@@ -742,6 +779,7 @@ class StarlinkCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             "cycle_start": cycle.get("startDate"),
             "cycle_end": cycle.get("endDate"),
             "daily_gb": daily,
+            "lines": 1,
         }
 
     def _usage_from_telemetry(
@@ -811,8 +849,11 @@ class StarlinkCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             return None
         header = [column.strip().lower() for column in rows[0]]
         index = None
+        # The live export names the column "TotalBlockConsumedGB": "total" here
+        # means the block total, not a cap, so only cap-like words exclude a
+        # column.
         for position, column in enumerate(header):
-            if any(word in column for word in ("capacity", "limit", "remaining", "total")):
+            if any(word in column for word in ("capacity", "limit", "remaining", "allowance")):
                 continue
             if "gb" in column and any(word in column for word in ("used", "consumed", "usage")):
                 index = position

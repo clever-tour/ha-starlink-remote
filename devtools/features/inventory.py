@@ -35,6 +35,7 @@ SCENARIOS = {
     "zero_usage_total": "billing cycle total 0 with per-day usage fallback",
     "usage_fallback_telemetry": "aggregate refuses the account: telemetry byte counters used",
     "usage_fallback_export": "aggregate refuses the account: data-block CSV used",
+    "multi_service_line": "two service lines: usage summed across both",
     "degraded": "outages, alerts and poor link figures",
 }
 
@@ -51,6 +52,7 @@ SCENARIO_EXPECTATIONS = {
     "zero_usage_total": "full",
     "usage_fallback_telemetry": "full",
     "usage_fallback_export": "full",
+    "multi_service_line": "full",
     "degraded": "full",
 }
 

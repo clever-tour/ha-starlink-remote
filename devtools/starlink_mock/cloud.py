@@ -31,6 +31,7 @@ SCENARIOS = (
     "degraded",
     "usage_fallback_telemetry",
     "usage_fallback_export",
+    "multi_service_line",
 )
 
 #: Account number the mock acknowledges (it goes into the config entry id).
@@ -219,6 +220,16 @@ class Cloud:
     def service_lines(self) -> dict[str, Any]:
         """Return the webagg service-lines payload."""
         results: list[dict[str, Any]] = []
+        if self.scenario == "multi_service_line":
+            # A second line without hardware: it only contributes usage.
+            results.append(
+                {
+                    "accountReferenceId": "acct-ref-0002",
+                    "serviceLineNumber": "SL-0002",
+                    "isActive": True,
+                    "userTerminals": [],
+                }
+            )
         if self.scenario != "no_service_lines":
             results.append(
                 {
@@ -242,20 +253,21 @@ class Cloud:
             )
         return {"isValid": True, "content": {"results": results}}
 
-    def data_usage(self) -> dict[str, Any]:
+    def data_usage(self, path: str = "") -> dict[str, Any]:
         """Return the annotated data-usage payload for the current cycle."""
+        total = 1.5 if "SL-0002" in path else self.usage_gb
         today = datetime.now(UTC)
         start = today.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
         end = (start + timedelta(days=32)).replace(day=1)
         cycle = {
             "startDate": start.isoformat(),
             "endDate": end.isoformat(),
-            "totalAmountGB": self.usage_gb,
+            "totalAmountGB": total,
             "dataUsageSummaryLines": [
                 {
                     "dataBucketIndex": 0,
                     "usageLimitGB": 50,
-                    "usageGB": self.usage_gb,
+                    "usageGB": total,
                 }
             ],
             "dailyData": [[value] for value in self.daily_gb],
@@ -277,7 +289,7 @@ class Cloud:
             body = "AccountNumber,DataBlockType,TotalBlockCapacityGB\n"
             return 200, {"content-type": "text/csv"}, body.encode()
         body = (
-            "AccountNumber,DataBlockType,UsageGB,TotalBlockCapacityGB\n"
+            "AccountNumber,DataBlockType,TotalBlockConsumedGB,TotalBlockCapacityGB\n"
             f"{self.account_number},priority,3.5,50\n"
             f"{self.account_number},priority,1.25,50\n"
         )
@@ -390,7 +402,7 @@ class Cloud:
         if route == "data_usage":
             if self.scenario in ("usage_fallback_telemetry", "usage_fallback_export"):
                 return _json_response(404, {"error": "not_found"})
-            return _json_response(200, self.data_usage())
+            return _json_response(200, self.data_usage(path))
         if route == "telemetry":
             return _json_response(200, self.telemetry())
         if route == "grpc":

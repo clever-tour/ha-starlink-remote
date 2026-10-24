@@ -145,7 +145,7 @@ setup, so the reading would be shown in seconds whatever unit were declared.
 
 **Entities show `unknown` for a while.** The account is polled on an interval (default 60 s); `unknown` on the first cycle is normal. A value that stays `unknown` forever is usually a metric the current firmware does not report - see below.
 
-**"Data Usage (Total)"** is read from the account's own data-usage aggregate: the total consumed in the **current billing cycle**, in GB, refreshed with the poll interval. Its attributes carry the cycle window, the plan bucket and the per-day breakdown, so it can be charted day by day. The figure is account data, not something the dish reports.
+**"Data Usage (Total)"** is read from the account's own data-usage aggregate: the total consumed in the **current billing cycle**, in GB, refreshed with the poll interval. Its attributes carry the cycle window, the plan bucket and the per-day breakdown, so it can be charted day by day. The figure is account data, not something the dish reports, and it is summed over every service line of the account.
 
 **"WiFi Clients"** is the router's client count from the account telemetry snapshot, with the per-band counts (2.4 GHz / 5 GHz / ethernet) and the WAN byte counters as attributes. A router that is in bypass mode reports zero clients and `wifi_bypassed: true` - that is a real reading, not a missing one. The per-device gRPC surface (`api_version 129`) returns no client list at all.
 
