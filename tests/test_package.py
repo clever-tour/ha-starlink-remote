@@ -13,6 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 #: Exactly what HACS, Home Assistant and the README need - nothing else.
 EXPECTED_TOP_LEVEL = {
+    ".github",
     ".gitignore",
     "LICENSE",
     "README.md",
@@ -44,7 +45,7 @@ def test_package_holds_only_the_binding(package: Path) -> None:
     files = {path.relative_to(package).as_posix() for path in package.rglob("*") if path.is_file()}
     assert "custom_components/starlink_remote/manifest.json" in files
     assert "hacs.json" in files
-    for forbidden in ("tests", "devtools", "MEMORY", "release", ".venv", ".github", "pyproject.toml", "uv.lock"):
+    for forbidden in ("tests", "devtools", "MEMORY", "release", ".venv", "pyproject.toml", "uv.lock"):
         assert not any(path.startswith(forbidden) or path == forbidden for path in files)
 
 
@@ -82,6 +83,15 @@ def test_verify_script_accepts_the_package(package: Path) -> None:
         text=True,
     )
     assert result.returncode == 0, result.stderr
+
+
+def test_github_validation_workflows_are_shipped(package: Path) -> None:
+    """The HACS and hassfest actions must run on GitHub."""
+    workflows = package / ".github/workflows"
+    assert (workflows / "hacs.yml").is_file()
+    assert (workflows / "hassfest.yml").is_file()
+    # Development CI stays out of the published repository.
+    assert not (workflows / "tests.yml").exists()
 
 
 def test_upstream_notice_is_shipped(package: Path) -> None:

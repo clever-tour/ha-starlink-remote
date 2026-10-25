@@ -9,11 +9,13 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 DEST="${1:-$ROOT/release}"
 
-# Only what the binding needs inside Home Assistant, what HACS validates and what
-# the README renders. No CI workflows, no development tooling, no examples.
+# What the binding needs inside Home Assistant, what HACS validates, what the
+# README renders, and the two GitHub validation workflows. No test/CI tooling.
 UPLOAD_PATHS=(
   custom_components
   docs/images
+  .github/workflows/hacs.yml
+  .github/workflows/hassfest.yml
   .gitignore
   hacs.json
   LICENSE

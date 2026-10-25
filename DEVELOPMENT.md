@@ -10,7 +10,8 @@ see exactly what will be published before anything is pushed.
 | `custom_components/starlink_remote/` | the integration | yes |
 | `docs/images/` | screenshots referenced by the README | yes |
 | `README.md`, `LICENSE`, `hacs.json`, `.gitignore` | repository metadata | yes |
-| `.github/workflows/*.yml` | CI and validation workflows (development tooling) | no |
+| `.github/workflows/hacs.yml`, `hassfest.yml` | the GitHub validation actions | yes |
+| `.github/workflows/tests.yml` | development CI (needs `tests/`) | no |
 | `tests/` | 86 tests against the mock cloud | no |
 | `devtools/starlink_mock/` | deterministic Starlink cloud | no |
 | `devtools/validation/` | offline hassfest/HACS rules, credential scanner | no |
@@ -110,10 +111,11 @@ Three points raise in review are now enforced by tests:
 - `custom_components/starlink_remote/` (code, `manifest.json`, `strings.json`,
   `translations/en.json`, `brand/`, `spacex/` with its MIT notice)
 - `README.md`, `LICENSE`, `hacs.json`
+- `.github/workflows/hacs.yml`, `.github/workflows/hassfest.yml` (the GitHub actions)
 - `docs/images/` (the screenshots the README renders)
 - `.gitignore` (keeps a local `cookie.txt` out of the repository)
 
-Deliberately excluded: workflows/CI, `tests/`, `devtools/`, `MEMORY/`, release
+Deliberately excluded: test CI (`tests.yml`), `tests/`, `devtools/`, `MEMORY/`, release
 tooling, `pyproject.toml`, the cookie example and the duplicate root icons.
 HACS needs none of them, and a smaller repository is easier to review.
 

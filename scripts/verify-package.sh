@@ -19,6 +19,8 @@ require custom_components/starlink_remote/translations/en.json
 require hacs.json
 require README.md
 require LICENSE
+require .github/workflows/hacs.yml
+require .github/workflows/hassfest.yml
 
 forbid '__pycache__'
 forbid '*.pyc'
@@ -30,12 +32,10 @@ for dir in tests devtools MEMORY release .venv .git; do
   [ ! -e "$DEST/$dir" ] || { echo "forbidden in package: $dir" >&2; fail=1; }
 done
 
-for f in pyproject.toml uv.lock .pre-commit-config.yaml .gitleaks.toml DEVELOPMENT.md docker-compose.dev.yml cookie.txt.example; do
+for f in pyproject.toml uv.lock .pre-commit-config.yaml .gitleaks.toml DEVELOPMENT.md docker-compose.dev.yml cookie.txt.example .github/workflows/tests.yml; do
   [ ! -e "$DEST/$f" ] || { echo "forbidden in package: $f" >&2; fail=1; }
 done
 
-# CI is development tooling, not part of the binding.
-[ ! -e "$DEST/.github" ] || { echo "forbidden in package: .github" >&2; fail=1; }
 # brand/ is the only icon location HACS/HA need.
 [ ! -e "$DEST/custom_components/starlink_remote/icon.png" ] || { echo "duplicate root icon.png" >&2; fail=1; }
 
