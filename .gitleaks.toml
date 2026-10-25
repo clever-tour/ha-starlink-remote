@@ -15,3 +15,8 @@ keywords = ["starlink.com."]
 [rules.allowlist]
 regexTarget = "match"
 regexes = ['''(?i)=\s*(REDACTED|example[_-]?[a-z_]*|x{3,}|<[^>]+>)''']
+
+# The mock cloud and its tests carry deliberately fake session cookies.
+[[allowlists]]
+description = "mock fixtures"
+paths = ['''devtools/starlink_mock/''', '''tests/''']

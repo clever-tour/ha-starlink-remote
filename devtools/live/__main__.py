@@ -24,7 +24,7 @@ from typing import Any
 from .ha_client import HaClient, HaError
 
 DOMAIN = "starlink_remote"
-DEFAULT_URL = "http://192.168.3.26:8123"
+DEFAULT_URL = "http://homeassistant.local:8123"
 
 
 def _client(args: argparse.Namespace) -> HaClient:

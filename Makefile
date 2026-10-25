@@ -5,7 +5,7 @@ VENV := .venv
 PY := $(VENV)/bin/python
 PYTEST := $(PY) -m pytest
 
-.PHONY: help install test cov lint fmt typecheck features features-check mock upload validate validate-docker secrets publish-check clean hooks deploy-local live-check live-states live-diagnostics live-features live-cookie live-reload live-test
+.PHONY: help install test cov lint fmt typecheck features pii features-check mock upload validate validate-docker secrets publish-check clean hooks deploy-local live-check live-states live-diagnostics live-features live-cookie live-reload live-test
 
 help: ## Show this help
 	@grep -hE '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-16s\033[0m %s\n", $$1, $$2}'
@@ -76,7 +76,11 @@ validate-docker: ## Run the official hassfest + HACS action images locally
 secrets: ## Scan the tree, the package and the git history for credentials
 	./scripts/check-secrets.sh
 
-publish-check: lint secrets test features-check upload validate ## Everything to run before a push
+pii: ## Scan the tree and the package for personal data
+	$(PY) devtools/validation/scan_pii.py .
+	$(PY) devtools/validation/scan_pii.py release
+
+publish-check: lint secrets pii test features-check upload validate ## Everything to run before a push
 	@echo 'Ready to publish: release/ is the exact upload set.'
 
 hooks: ## Install the git hooks: pre-push gate + keep release/ current

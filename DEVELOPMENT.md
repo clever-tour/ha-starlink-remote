@@ -184,8 +184,8 @@ so it needs a token; the offline rules cover everything that does not.
 
 ## Live testing
 
-The test instance is **http://192.168.3.26:8123** (Home Assistant 2026.3.4,
-Europe/Amsterdam). Its long-lived token is stored in NodeWarden as `hatest1`;
+The test instance is a private Home Assistant (2026.3.4, Europe/Amsterdam); its
+address comes from `HA_URL`, default `http://homeassistant.local:8123`. Its long-lived token is stored in NodeWarden as `hatest1`;
 it is never copied into this repository, never written to a file and never
 printed.
 

@@ -86,5 +86,5 @@ unique ids and recorder history stay attached:
 Restart Home Assistant to load the new Python code:
   curl -s -X POST -H "Authorization: Bearer $HA_TOKEN" \
        -H 'content-type: application/json' -d '{}' \
-       http://192.168.3.26:8123/api/services/homeassistant/restart
+       "${HA_URL:-http://homeassistant.local:8123}/api/services/homeassistant/restart
 MSG

@@ -8,8 +8,20 @@ A Home Assistant integration for remote monitoring and control of Starlink hardw
 
 **Topics:** `home-assistant`, `hacs`, `integration`, `starlink`, `remote-monitoring`
 
+**Requirements:** Home Assistant 2024.11 or newer · cloud API only (no local dish access required)
+
+
 > [!IMPORTANT]
 > This integration is provided "as-is" and is not affiliated with, endorsed by, or supported by SpaceX or Starlink. It has been primarily tested with the **Starlink Mini (v4)**. Compatibility with older circular or rectangular dishes is expected but not guaranteed.
+
+## Why this integration
+
+- **Config flow, not YAML** - setup, options and re-authentication all run in the UI, and every cookie is tested stage by stage with a readable connection log before it is stored.
+- **Repairs instead of silence** - an invalidated session raises a fixable repair issue with the same dialog, so recovery is one click.
+- **Diagnostics safe to paste** - the download redacts the cookie, the account tail in the entry title, discovered hardware ids and device identifiers.
+- **Translations and stable identities** - entity names come from `strings.json`, unique ids are prefixed with the config entry id, and a migration keeps existing entities and their history when the entry layout changes.
+- **Polite to Home Assistant** - no blocking I/O on the event loop (HTTP clients are created in the executor with Home Assistant's preloaded SSL context), one coordinator per account, and a bounded number of requests per poll.
+- **Read-only by design** - the only command sent to Starlink is `Restart`; stow/unstow and configuration writes are deliberately not implemented.
 
 ## Features
 

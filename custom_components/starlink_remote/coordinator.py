@@ -1101,7 +1101,7 @@ class StarlinkCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         """Return the telemetry record belonging to a discovered target id.
 
         The two sides spell a hardware id differently (the account reports
-        ``Router-0100000000000000008B65AD`` where discovery keeps the router's
+        ``Router-<24 hex characters>`` where discovery keeps the router's
         short id), so they are compared on the normalised hex tail.
         """
         wanted = re.sub(r"[^0-9a-z]", "", target_id.lower())

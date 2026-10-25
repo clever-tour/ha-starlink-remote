@@ -188,7 +188,7 @@ def wifi_status(
                 wifi_pb2.WifiClient(
                     name=row.get("name", "device"),
                     mac_address=row.get("mac", "00:00:00:00:00:00"),
-                    ip_address=row.get("ip", "192.168.1.2"),
+                    ip_address=row.get("ip", "192.0.2.2"),
                 )
                 for row in clients or []
             ],
