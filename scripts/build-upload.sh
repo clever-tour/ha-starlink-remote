@@ -13,7 +13,7 @@ DEST="${1:-$ROOT/release}"
 # README renders, and the two GitHub validation workflows. No test/CI tooling.
 UPLOAD_PATHS=(
   custom_components
-  docs/images
+  docs
   .github/workflows/hacs.yml
   .github/workflows/hassfest.yml
   .gitignore
