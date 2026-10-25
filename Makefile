@@ -29,7 +29,7 @@ fmt: ## Format and auto-fix with ruff
 typecheck: ## Type-check the integration
 	$(PY) -m mypy custom_components/starlink_remote
 
-live-check: ## Auth + entries on the test instance (token from NodeWarden)
+live-check: ## Auth + entries on the test instance (token from the key vault)
 	./scripts/live.sh status
 
 live-states: ## Entities and values on the test instance
@@ -38,7 +38,7 @@ live-states: ## Entities and values on the test instance
 live-diagnostics: ## Download diagnostics and prove the cookie is redacted
 	./scripts/live.sh diagnostics
 
-live-cookie: ## Push the cookie stored in NodeWarden into the config flow
+live-cookie: ## Push the cookie stored in the key vault into the config flow
 	./scripts/live.sh cookie
 
 live-reload: ## Reload the integration entry on the test instance
@@ -46,7 +46,7 @@ live-reload: ## Reload the integration entry on the test instance
 
 live-test: ## Run the live tests against the test instance
 	HA_URL="$${HA_URL:-http://192.168.3.26:8123}" \
-	HA_TOKEN="$$(NWKEYS_INSECURE=$${NWKEYS_INSECURE:-1} nw-keys get $${NW_KEY_NAME:-hatest1})" \
+	HA_TOKEN="$$(NWKEYS_INSECURE=$${NWKEYS_INSECURE:-1} nw-keys get $${NW_KEY_NAME:?set NW_KEY_NAME})" \
 	$(PYTEST) -q -m live
 
 mock: ## Serve the mock Starlink cloud on :8787

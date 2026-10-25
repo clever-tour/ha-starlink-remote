@@ -19,8 +19,8 @@ because diagnostics are routinely pasted into public issues.
 
 ## Test credentials
 
-The live test instance's token (`hatest1`) and the Starlink test cookie
-(`starlink_cookie`) live in NodeWarden. `scripts/live.sh` resolves them into a
+The live test instance's token (`${NW_KEY_NAME}`) and the Starlink test cookie
+(`starlink_cookie`) live in the key vault. `scripts/live.sh` resolves them into a
 process environment at run time; nothing is written to disk, echoed, or
 committed. The repository contains only fake values (`*_mock`, `example*`) in
 `devtools/` and `tests/`, which the secret scan tolerates for those paths only.

@@ -1,7 +1,7 @@
 """Live checks against the real test instance.
 
 The checks go through ``scripts/live.sh`` in a subprocess: that is the path a
-maintainer actually uses, it resolves the token from NodeWarden itself, and the
+maintainer actually uses, it resolves the token from the key vault itself, and the
 harness-wide socket block of the HA pytest plugin does not apply to a child
 process. Skipped unless ``HA_URL`` and ``HA_TOKEN`` are set, so ``make test``
 never touches the network.
@@ -41,7 +41,7 @@ def run_live(*args: str, timeout: int = 90) -> subprocess.CompletedProcess[str]:
 
 
 def test_token_authenticates() -> None:
-    """The token from NodeWarden opens the instance."""
+    """The token from the key vault opens the instance."""
     result = run_live("status")
     assert result.returncode == 0, result.stderr
     assert "auth          :" in result.stdout

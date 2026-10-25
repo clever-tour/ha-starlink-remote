@@ -1,7 +1,7 @@
 """Live checks against a homeassistant instance: ``python -m devtools.live``.
 
 Run it through ``scripts/live.sh`` (or ``make live-check``): that wrapper
-resolves the token from NodeWarden into the environment, so nothing is read
+resolves the token from the key vault into the environment, so nothing is read
 from disk and nothing is written back.
 
 Commands:
@@ -9,7 +9,7 @@ Commands:
   states        the integration's entities and their values
   diagnostics   download diagnostics, prove the cookie is redacted
   reload        reload the integration entry
-  cookie        push a fresh cookie from NodeWarden into the config flow
+  cookie        push a fresh cookie from the key vault into the config flow
 """
 from __future__ import annotations
 
@@ -34,7 +34,7 @@ def _client(args: argparse.Namespace) -> HaClient:
     if not token:
         raise SystemExit(
             "HA_TOKEN is not set. Use scripts/live.sh (it resolves the token "
-            "from NodeWarden) or export it yourself."
+            "from the key vault) or export it yourself."
         )
     return HaClient(url, token)
 
@@ -267,7 +267,7 @@ def _report_form(body: dict[str, Any]) -> int:
 
 
 def cmd_cookie(args: argparse.Namespace) -> int:
-    """Push a fresh browser cookie from NodeWarden into the config flow."""
+    """Push a fresh browser cookie from the key vault into the config flow."""
     client = _client(args)
     cookie = os.environ.get("STARLINK_COOKIE") or ""
     if not cookie:
@@ -284,7 +284,7 @@ def cmd_cookie(args: argparse.Namespace) -> int:
             cookie = ""
     if not cookie:
         print(
-            f"no cookie: put one in NodeWarden as {args.cookie_key!r} "
+            f"no cookie: put one in the key vault as {args.cookie_key!r} "
             "(nw-keys new/put) and run this again"
         )
         return 1
@@ -318,7 +318,7 @@ def main(argv: list[str] | None = None) -> int:
     reload_cmd.add_argument("entry_id", nargs="?")
     reload_cmd.set_defaults(func=cmd_reload)
 
-    cookie = sub.add_parser("cookie", help="add the integration with a cookie from NodeWarden")
+    cookie = sub.add_parser("cookie", help="add the integration with a cookie from the key vault")
     cookie.add_argument("--cookie-key", default=os.environ.get("STARLINK_COOKIE_KEY", "starlink_cookie"))
     cookie.set_defaults(func=cmd_cookie)
 
