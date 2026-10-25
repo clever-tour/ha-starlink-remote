@@ -45,7 +45,7 @@ def test_package_holds_only_the_binding(package: Path) -> None:
     files = {path.relative_to(package).as_posix() for path in package.rglob("*") if path.is_file()}
     assert "custom_components/starlink_remote/manifest.json" in files
     assert "hacs.json" in files
-    assert "docs/ENTITIES.md" in files
+    assert "docs/REFERENCE.md" in files
     for forbidden in ("tests", "devtools", "MEMORY", "release", ".venv", "pyproject.toml", "uv.lock"):
         assert not any(path.startswith(forbidden) or path == forbidden for path in files)
 

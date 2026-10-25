@@ -19,7 +19,7 @@ require custom_components/starlink_remote/translations/en.json
 require hacs.json
 require README.md
 require LICENSE
-require docs/ENTITIES.md
+require docs/REFERENCE.md
 require .github/workflows/hacs.yml
 require .github/workflows/hassfest.yml
 

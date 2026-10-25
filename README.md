@@ -23,8 +23,6 @@ signed-in browser.
 - [Installation](#installation)
 - [Configuration](#configuration)
 - [Documentation](#documentation)
-- [Session handling](#session-handling)
-- [Diagnostics and privacy](#diagnostics-and-privacy)
 - [Troubleshooting](#troubleshooting)
 - [Support](#support)
 - [Credits](#credits)
@@ -76,9 +74,9 @@ signed-in browser.
 
 ## Documentation
 
-- [Entities, events and account data](docs/ENTITIES.md) - the complete entity
-  reference, event types, screenshots, and how the data usage, power and energy
-  figures are derived.
+- [Reference](docs/REFERENCE.md) - the complete entity reference, event types,
+  screenshots, how the data usage, power and energy figures are derived, session
+  handling and what the diagnostics download contains.
 
 ## Requirements
 
@@ -154,22 +152,6 @@ the verdict stated in full.
 > removed. Use the **Fix** button on the repair card, or the **Configure** option
 > of the entry, to supply a fresh cookie. Entity history is preserved.
 
-
-## Session handling
-
-The browser cookie contains short-lived access tokens and a longer-lived session.
-When an access token is rejected, the integration obtains a bearer token from
-`auth/auth/refresh-token` - the same call the web application uses - and retries
-the request. The cookie stored in the entry remains the source of truth, so an
-expired access token does not require the cookie to be pasted again.
-
-## Diagnostics and privacy
-
-Diagnostics can be downloaded from **Settings → Devices & services → Starlink
-Remote → Download diagnostics**. The file contains the coordinator state, device
-key names, session health and the resolved account figures, and redacts the
-cookie, the account tail in the entry title, discovered hardware identifiers and
-device identifiers. It is intended to be safe to attach to a public issue.
 
 ## Troubleshooting
 

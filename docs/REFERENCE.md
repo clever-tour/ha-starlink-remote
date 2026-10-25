@@ -1,4 +1,4 @@
-# Entities, events and account data
+# Reference: entities, events, account data and sessions
 
 
 Detailed reference for the entities, event types and account figures exposed by
@@ -72,3 +72,19 @@ attribute. A duration device class is deliberately not declared: Home Assistant
 converts durations into the unit system's unit, which would display seconds in a
 metric configuration regardless of the declared unit.
 
+
+## Session handling
+
+The browser cookie contains short-lived access tokens and a longer-lived session.
+When an access token is rejected, the integration obtains a bearer token from
+`auth/auth/refresh-token` - the same call the web application uses - and retries
+the request. The cookie stored in the entry remains the source of truth, so an
+expired access token does not require the cookie to be pasted again.
+
+## Diagnostics and privacy
+
+Diagnostics can be downloaded from **Settings → Devices & services → Starlink
+Remote → Download diagnostics**. The file contains the coordinator state, device
+key names, session health and the resolved account figures, and redacts the
+cookie, the account tail in the entry title, discovered hardware identifiers and
+device identifiers. It is intended to be safe to attach to a public issue.
