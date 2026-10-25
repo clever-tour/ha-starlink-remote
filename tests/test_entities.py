@@ -158,3 +158,21 @@ async def test_dish_power_from_the_history_series(
     assert power[0].attributes["unit_of_measurement"] == "W"
     assert power[0].attributes["samples"] == 900
     assert power[0].attributes["window_minutes"] == 15.0
+
+
+def test_global_host_is_stable_across_discovery_order() -> None:
+    """The account-wide sensors keep one unique id when discovery order changes."""
+    from custom_components.starlink_remote.sensor import global_host_id
+
+    devices = {
+        "ut_b": {"type": "dish"},
+        "Router-2": {"type": "router"},
+        "ut_a": {"type": "dish"},
+        "Router-1": {"type": "router"},
+    }
+    expected = global_host_id(devices)
+    assert expected == "ut_a"
+    reversed_devices = dict(reversed(list(devices.items())))
+    assert global_host_id(reversed_devices) == expected
+    assert global_host_id({"Router-2": {"type": "router"}, "Router-1": {"type": "router"}}) == "Router-1"
+    assert global_host_id({}) is None
