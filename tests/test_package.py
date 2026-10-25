@@ -11,8 +11,8 @@ from devtools.validation import validate_repo
 
 ROOT = Path(__file__).resolve().parents[1]
 
+#: Exactly what HACS, Home Assistant and the README need - nothing else.
 EXPECTED_TOP_LEVEL = {
-    ".github",
     ".gitignore",
     "LICENSE",
     "README.md",
@@ -44,7 +44,7 @@ def test_package_holds_only_the_binding(package: Path) -> None:
     files = {path.relative_to(package).as_posix() for path in package.rglob("*") if path.is_file()}
     assert "custom_components/starlink_remote/manifest.json" in files
     assert "hacs.json" in files
-    for forbidden in ("tests", "devtools", "MEMORY", "release", ".venv", "pyproject.toml", "uv.lock"):
+    for forbidden in ("tests", "devtools", "MEMORY", "release", ".venv", ".github", "pyproject.toml", "uv.lock"):
         assert not any(path.startswith(forbidden) or path == forbidden for path in files)
 
 
@@ -54,7 +54,8 @@ def test_package_has_no_bytecode_or_credentials(package: Path) -> None:
     assert "__pycache__" not in names
     assert not [name for name in names if name.endswith(".pyc")]
     assert "cookie.txt" not in names
-    assert "cookie.txt.example" in names
+    # The example file is development-only and must not be published.
+    assert "cookie.txt.example" not in names
 
 
 def test_package_passes_the_offline_validators(package: Path, capsys: pytest.CaptureFixture[str]) -> None:

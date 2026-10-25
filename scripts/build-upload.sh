@@ -9,11 +9,11 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 DEST="${1:-$ROOT/release}"
 
+# Only what the binding needs inside Home Assistant, what HACS validates and what
+# the README renders. No CI workflows, no development tooling, no examples.
 UPLOAD_PATHS=(
   custom_components
-  docs
-  .github/workflows/hacs.yml
-  .github/workflows/hassfest.yml
+  docs/images
   .gitignore
   hacs.json
   LICENSE
@@ -31,7 +31,12 @@ for path in "${UPLOAD_PATHS[@]}"; do
 done
 
 find "$DEST" \( -name '__pycache__' -o -name '*.pyc' -o -name '.DS_Store' \) -prune -exec rm -rf {} +
+# Development-only files that live next to the component.
 rm -f "$DEST/custom_components/starlink_remote/cookie.txt"
+rm -f "$DEST/custom_components/starlink_remote/cookie.txt.example"
+# brand/ is the HACS/HA location; the root copies are duplicates.
+rm -f "$DEST/custom_components/starlink_remote/icon.png"
+rm -f "$DEST/custom_components/starlink_remote/logo.png"
 
 "$ROOT/scripts/verify-package.sh" "$DEST"
 echo "upload package ready: $DEST"

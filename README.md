@@ -3,8 +3,6 @@
 A Home Assistant integration for remote monitoring and control of Starlink hardware through the official SpaceX consumer cloud API.
 
 [![hacs_badge](https://img.shields.io/badge/HACS-Custom-41BDF5.svg)](https://github.com/hacs/integration)
-[![HACS Action](https://github.com/clever-tour/ha-starlink-remote/actions/workflows/hacs.yml/badge.svg)](https://github.com/clever-tour/ha-starlink-remote/actions/workflows/hacs.yml)
-[![Validate with hassfest](https://github.com/clever-tour/ha-starlink-remote/actions/workflows/hassfest.yml/badge.svg)](https://github.com/clever-tour/ha-starlink-remote/actions/workflows/hassfest.yml)
 
 **Topics:** `home-assistant`, `hacs`, `integration`, `starlink`, `remote-monitoring`
 
