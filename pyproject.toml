@@ -18,6 +18,7 @@ dev = [
     "pytest-homeassistant-custom-component>=0.3.2",
     "respx>=0.17.0",
     "ruff>=0.17.2",
+    "websockets>=17.3",
 ]
 
 [tool.uv]
