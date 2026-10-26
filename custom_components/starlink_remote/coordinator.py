@@ -557,7 +557,9 @@ class StarlinkCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 len(self._client.cookies.jar),
             )
 
-            self._handle_auth_success()
+            # Deliberately no _handle_auth_success() here: the portal answers
+            # 200 with a sign-in shell for a dead cookie, so only an
+            # authenticated API response may clear the failure window.
 
             new_jar = "; ".join(
                 f"{cookie.name}={cookie.value}" for cookie in self._client.cookies.jar
@@ -650,6 +652,18 @@ class StarlinkCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             response = self._client.get(
                 STARLINK_WEB_SERVICE_LINES, headers=self._session_headers
             )
+        if response.status_code in (401, 403) or "authenticated_user_required" in response.text[:200]:
+            # The session is refused before any device id is known: this is the
+            # only signal an already-expired cookie gives on startup, so it has
+            # to start the failure window that leads to the repair issue.
+            _LOGGER.debug(
+                "Service lines refused the session (HTTP %s); starting the failure window",
+                response.status_code,
+            )
+            self._handle_auth_failure(
+                f"The account API refused the stored session (HTTP {response.status_code})."
+            )
+            return
         if response.status_code != 200:
             _LOGGER.debug("Service-lines fetch returned HTTP %s", response.status_code)
             return
@@ -660,6 +674,7 @@ class StarlinkCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             _LOGGER.debug("Service-lines payload is not JSON: %s", err)
             return
         self._service_lines_read_at = time.time()
+        self._handle_auth_success()
 
     def _discover_hardware(self) -> None:
         """Dynamically identify Dishes and Routers."""

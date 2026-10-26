@@ -75,6 +75,11 @@ class StarlinkSessionExpiredRepairFlow(CookieConnectFlow, RepairsFlow):
     ) -> FlowResult:
         """Show the cookie form, or test a submitted cookie phase by phase."""
         self._connect_entry_step = step_id
+        # Home Assistant seeds a repair flow with the issue data (entry_id) as
+        # its first user_input; that is not a submitted cookie, so it must not
+        # be read as one (it used to raise KeyError -> HTTP 500 on Fix).
+        if user_input is not None and CONF_COOKIE not in user_input:
+            user_input = None
         if self._resolve_entry() is None:
             # The entry was removed while the repair was pending: nothing left
             # to repair, and leaving the flow open would only confuse.

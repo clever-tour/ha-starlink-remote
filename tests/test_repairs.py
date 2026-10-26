@@ -46,3 +46,16 @@ async def test_repair_flow_refuses_input_that_is_not_a_cookie(
 
     assert result["type"] is FlowResultType.FORM
     assert result["errors"] == {"base": "invalid_auth"}
+
+
+async def test_repair_flow_ignores_seeded_issue_data(hass: Any, config_entry: Any) -> None:
+    """Home Assistant passes the issue data as the first step's input."""
+    flow = await async_create_fix_flow(
+        hass, "issue", {"entry_id": config_entry.entry_id}
+    )
+    flow.hass = hass
+
+    result = await flow.async_step_init({"entry_id": config_entry.entry_id})
+
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "init"

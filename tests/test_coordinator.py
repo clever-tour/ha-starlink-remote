@@ -265,3 +265,24 @@ async def test_energy_total_accumulates(hass: Any, config_entry: Any, cloud: Clo
     assert float(energy[0].state) > 0
     assert energy[0].attributes["unit_of_measurement"] == "kWh"
     assert coordinator._energy_wh >= 0.25  # ~18 W for 60 s = 0.3 Wh
+
+
+async def test_expired_cookie_at_startup_raises_the_repair(
+    hass: Any, config_entry: Any, cloud: Cloud
+) -> None:
+    """A cookie that is already dead on startup must still raise the repair.
+
+    The portal answers 200 with a sign-in shell for a dead cookie, so the portal
+    probe cannot clear the failure window - only an authenticated API answer can.
+    """
+    from homeassistant.helpers import issue_registry as ir
+
+    coordinator = _coordinator(hass, config_entry)
+    cloud.apply_scenario("expired")
+    coordinator._auth_failure_start = time.time() - 120
+    coordinator._service_lines = None
+    coordinator._service_lines_read_at = 0.0
+    await _refresh(hass, coordinator)
+
+    issues = ir.async_get(hass).issues
+    assert any(issue.translation_key == ISSUE_SESSION_EXPIRED for issue in issues.values())
