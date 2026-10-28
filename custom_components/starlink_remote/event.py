@@ -14,6 +14,7 @@ of the integration feeds these entities.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import UTC
 from typing import Any
 
 from homeassistant.components.event import EventEntity, EventEntityDescription
@@ -22,6 +23,7 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .const import DATA_DEVICES, DOMAIN
 from .entity_base import StarlinkEntity
+from .event_text import alert_text, outage_text, state_text, update_text
 
 #: Every event type this platform can report. Home Assistant wants the full set
 #: up front, so each cause the API is known to use has a type of its own and
@@ -81,6 +83,8 @@ def detect_events(
                 "attributes": {
                     "from": prev_status.get("state"),
                     "to": cur_status.get("state"),
+                    "starlink_code": cur_status.get("state"),
+                    "starlink_text": state_text(cur_status.get("state")),
                 },
             }
         )
@@ -91,15 +95,20 @@ def detect_events(
     for outage in (current.get("history") or {}).get("outages") or []:
         if not isinstance(outage, dict) or _outage_key(outage) in seen:
             continue
-        cause = str(outage.get("cause") or "").lower()
+        raw_cause = outage.get("cause")
+        cause = str(raw_cause or "").upper()
+        attributes = {
+            "cause": raw_cause,
+            "starlink_code": cause or None,
+            "starlink_text": outage_text(cause),
+            **_outage_times(outage),
+        }
         events.append(
             {
-                "event_type": cause if cause in ("searching", "obstructed") else "outage",
-                "attributes": {
-                    "cause": outage.get("cause"),
-                    "duration_s": outage.get("duration_s") or outage.get("duration"),
-                    "started": outage.get("start") or outage.get("started"),
-                },
+                "event_type": cause.lower()
+                if cause.lower() in ("searching", "obstructed")
+                else "outage",
+                "attributes": attributes,
             }
         )
 
@@ -109,11 +118,27 @@ def detect_events(
         prev_status.get("alerts")
     ):
         events.append(
-            {"event_type": "alert", "attributes": {"alert": name, "source": "dish"}}
+            {
+                "event_type": "alert",
+                "attributes": {
+                    "alert": name,
+                    "source": "dish",
+                    "starlink_code": name,
+                    "starlink_text": alert_text(name, "dish"),
+                },
+            }
         )
     for name in _alert_names(current.get("alerts")) - _alert_names(previous.get("alerts")):
         events.append(
-            {"event_type": "alert", "attributes": {"alert": name, "source": "router"}}
+            {
+                "event_type": "alert",
+                "attributes": {
+                    "alert": name,
+                    "source": "router",
+                    "starlink_code": name,
+                    "starlink_text": alert_text(name, "router"),
+                },
+            }
         )
 
     # Software update progress (the router reports its failures here).
@@ -122,7 +147,14 @@ def detect_events(
         events.append(
             {
                 "event_type": "update_state_changed",
-                "attributes": {"from": prev_update, "to": cur_update},
+                "attributes": {
+                    "from": prev_update,
+                    "to": cur_update,
+                    "starlink_code": cur_update,
+                    "starlink_text": (
+                        f"{update_text(prev_update)} → {update_text(cur_update)}"
+                    ),
+                },
             }
         )
 
@@ -147,6 +179,36 @@ def _uptime(status: dict[str, Any]) -> float | None:
         return float(value) if value is not None else None
     except (TypeError, ValueError):
         return None
+
+
+def _as_seconds(value: Any, *, nano: bool = False) -> float | None:
+    """Return a duration in seconds from an int/str of seconds or nanoseconds."""
+    if value is None or isinstance(value, bool):
+        return None
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return None
+    return number / 1e9 if nano else number
+
+
+def _outage_times(outage: dict[str, Any]) -> dict[str, Any]:
+    """Return ``duration_s`` and an ISO ``started`` for one outage entry.
+
+    The cloud API reports ``duration_ns`` and ``start_timestamp_ns`` (64-bit, so
+    protobuf JSON may hand them over as strings); older payloads used seconds.
+    """
+    duration = _as_seconds(outage.get("duration_s") or outage.get("duration"))
+    if duration is None:
+        duration = _as_seconds(outage.get("duration_ns"), nano=True)
+    started = outage.get("start") or outage.get("started")
+    if started is None:
+        start_ns = _as_seconds(outage.get("start_timestamp_ns"), nano=True)
+        if start_ns is not None:
+            from datetime import datetime
+
+            started = datetime.fromtimestamp(start_ns, tz=UTC).isoformat()
+    return {"duration_s": round(duration, 3) if duration is not None else None, "started": started}
 
 
 def _outage_key(outage: dict[str, Any]) -> str:
@@ -198,31 +260,41 @@ def _client_count(device: dict[str, Any]) -> int | None:
 
 
 def summarise(event: dict[str, Any]) -> str:
-    """Return a one-line, human-readable description of an event.
+    """Return a one-line description of an event.
 
-    The event entity already carries the raw detail as attributes; this text is
-    what a dashboard or a logbook line can show without templating.
+    Where the API names the condition, Starlink's own wording is used (see
+    ``event_text``), with the verbatim code kept in brackets; events the API does
+    not name (a restart, a client-count change) keep the integration's text.
     """
     kind = str(event.get("event_type") or "event")
     attributes = event.get("attributes") or {}
+    code = attributes.get("starlink_code")
+    text = attributes.get("starlink_text")
+
     if kind == "rebooted":
         return (
             f"restarted (boot {attributes.get('bootcount')}, "
             f"uptime {attributes.get('uptime_s')} s)"
         )
     if kind == "state_changed":
-        return f"state {attributes.get('from')} \u2192 {attributes.get('to')}"
-    if kind in ("searching", "obstructed", "outage"):
         return (
-            f"{kind} ({attributes.get('cause')}) for "
-            f"{attributes.get('duration_s')} s"
+            f"state {state_text(attributes.get('from'))} → "
+            f"{state_text(attributes.get('to'))}"
         )
+    if kind in ("searching", "obstructed", "outage"):
+        base = text or outage_text(code or attributes.get("cause"))
+        duration = attributes.get("duration_s")
+        suffix = f" for {duration:g} s" if isinstance(duration, (int, float)) else ""
+        return f"{base} ({code or attributes.get('cause')}){suffix}"
     if kind == "alert":
-        return f"alert {attributes.get('alert')} ({attributes.get('source')})"
+        return (
+            f"{text or alert_text(attributes.get('alert'), str(attributes.get('source') or 'dish'))}"
+            f" ({attributes.get('source')})"
+        )
     if kind == "update_state_changed":
-        return f"software update {attributes.get('from')} \u2192 {attributes.get('to')}"
+        return f"software update: {text or update_text(attributes.get('to'))}"
     if kind == "clients_changed":
-        return f"Wi-Fi clients {attributes.get('from')} \u2192 {attributes.get('to')}"
+        return f"Wi-Fi clients {attributes.get('from')} → {attributes.get('to')}"
     return kind
 
 
