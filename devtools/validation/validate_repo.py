@@ -83,6 +83,12 @@ def validate_manifest(report: Report, component: Path) -> dict:
 
     for key in REQUIRED_MANIFEST_KEYS:
         report.check(key in manifest, f"manifest: required key '{key}'")
+    keys = list(manifest)
+    expected = ["domain", "name", *sorted(k for k in keys if k not in ("domain", "name"))]
+    report.check(
+        keys == expected,
+        f"manifest: keys are domain, name, then alphabetical (got {', '.join(keys)})",
+    )
     report.check(
         manifest.get("domain") == component.name,
         f"manifest: domain matches folder ({manifest.get('domain')!r} vs {component.name!r})",

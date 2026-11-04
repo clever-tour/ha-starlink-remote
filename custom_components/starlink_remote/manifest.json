@@ -1,6 +1,10 @@
 {
   "domain": "starlink_remote",
   "name": "Starlink Remote",
+  "categories": [
+    "computers_network.routers_network",
+    "computers_network.monitoring"
+  ],
   "codeowners": [
     "@clever-tour"
   ],
