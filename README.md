@@ -6,7 +6,7 @@ no local dish or router access: telemetry, account data and the restart command
 are exchanged with `starlink.com` over HTTPS, authenticated with the session of a
 signed-in browser.
 
-[![HACS Custom](https://img.shields.io/badge/HACS-Custom-41BDF5.svg)](https://github.com/hacs/integration)
+[![HACS Integration](https://img.shields.io/badge/HACS-Integration-41BDF5.svg)](https://github.com/hacs/integration)
 [![HACS Action](https://github.com/clever-tour/ha-starlink-remote/actions/workflows/hacs.yml/badge.svg)](https://github.com/clever-tour/ha-starlink-remote/actions/workflows/hacs.yml)
 [![Validate with hassfest](https://github.com/clever-tour/ha-starlink-remote/actions/workflows/hassfest.yml/badge.svg)](https://github.com/clever-tour/ha-starlink-remote/actions/workflows/hassfest.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
@@ -92,11 +92,16 @@ signed-in browser.
 ### HACS (recommended)
 
 1. Open **HACS** and select **Integrations**.
-2. Open the menu in the top-right corner and choose **Custom repositories**.
-3. Enter `https://github.com/clever-tour/ha-starlink-remote` and select the
-   category **Integration**.
-4. Add the repository, then install **Starlink Remote**.
-5. Restart Home Assistant.
+2. Search for **Starlink Remote**.
+3. Open the result and choose **Download**.
+4. Restart Home Assistant.
+
+Starlink Remote is part of the default HACS repository, so no custom repository
+has to be added. If your HACS installation has not picked up a recent addition
+yet, update HACS and search again; as a fallback, open the menu in the top-right
+corner, choose **Custom repositories**, add
+`https://github.com/clever-tour/ha-starlink-remote` with the category
+**Integration**, then install **Starlink Remote** from there.
 
 ### Manual
 

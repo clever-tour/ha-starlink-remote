@@ -42,6 +42,13 @@ each event carries a `summary` attribute in addition to its raw detail. The
 | `alert` | A thermal, hardware or account alert became active. |
 | `update_state_changed` | A software-update state transition occurred. |
 | `clients_changed` | The number of Wi-Fi clients changed. |
+
+Every event also carries `starlink_code` (the code the API sent, verbatim) and
+`starlink_text` (the same code in readable form). Outage events add `duration_s`
+and `started`, normalised from the nanosecond fields the cloud API uses, and
+`update_state_changed` spells out both sides of the transition. Codes without a
+known translation are passed through unchanged, so a new API value is never
+hidden.
 ## Account data
 ### Data usage
 The **Data Usage (Total)** sensor reports the consumption of the current billing
