@@ -415,13 +415,34 @@ class StarlinkCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         return True
 
     def _request(self, method: str, url: str, **kwargs: Any) -> httpx.Response:
-        """Send a request, refreshing the bearer token once when it expired."""
+        """Send a request, resetting the HTTP/2 client on graceful shutdown or refreshing the bearer token once when expired."""
         if self._client is None:
             raise RuntimeError("HTTP client is not initialised")
-        headers = {**self._session_headers, **kwargs.pop("headers", {})}
-        response = self._client.request(method, url, headers=headers, **kwargs)
+        extra_headers = kwargs.pop("headers", {})
+        headers = {**self._session_headers, **extra_headers}
+        try:
+            response = self._client.request(method, url, headers=headers, **kwargs)
+        except Exception as err:
+            err_msg = str(err)
+            if (
+                "ConnectionTerminated" in err_msg
+                or "677261636566756c2073687574646f776e" in err_msg
+                or "Broken pipe" in err_msg
+                or isinstance(err, (BrokenPipeError, httpx.RemoteProtocolError, httpx.WriteError))
+            ):
+                _LOGGER.debug(
+                    "HTTP/2 connection closed by server (%s); resetting client and retrying %s %s",
+                    err,
+                    method,
+                    url,
+                )
+                self._reset_client()
+                headers = {**self._session_headers, **extra_headers}
+                response = self._client.request(method, url, headers=headers, **kwargs)
+            else:
+                raise
         if self._auth_lost(response) and self._refresh_bearer():
-            headers = {**self._session_headers, **kwargs.pop("headers", {})}
+            headers = {**self._session_headers, **extra_headers}
             response = self._client.request(method, url, headers=headers, **kwargs)
         return response
 
@@ -490,6 +511,16 @@ class StarlinkCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
         _LOGGER.debug("Session cookie loaded from the %s", source or "nowhere")
 
+        self._sync_cookies_to_client()
+
+    def _reset_client(self):
+        """Close the stale HTTP/2 connection pool and recreate the client."""
+        if self._client is not None:
+            try:
+                self._client.close()
+            except Exception:
+                pass
+        self._client = httpx.Client(http2=True, timeout=15.0, follow_redirects=True)
         self._sync_cookies_to_client()
 
     def _sync_cookies_to_client(self) -> None:
