@@ -13,6 +13,9 @@ permissions:
 jobs:
   hacs:
     runs-on: ubuntu-latest
+    # The HACS action needs a public repository; on a private mirror the
+    # scheduled run has nothing to validate, so skip it instead of failing.
+    if: github.event.repository.private == false
     env:
       FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: "true"
     steps:

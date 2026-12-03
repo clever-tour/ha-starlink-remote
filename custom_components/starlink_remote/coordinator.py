@@ -379,7 +379,8 @@ class StarlinkCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         if not self._client or not self._raw_cookie:
             return False
         try:
-            response = self._client.get(
+            response = self._send(
+                "GET",
                 STARLINK_TOKEN_REFRESH,
                 headers={
                     "User-Agent": UA,
@@ -389,7 +390,7 @@ class StarlinkCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                     "referer": "https://starlink.com/account/home",
                 },
             )
-        except httpx.HTTPError as err:
+        except Exception as err:  # a failed refresh must not break the poll
             _LOGGER.debug("Token refresh failed: %s", err, exc_info=True)
             return False
         if response.status_code != 200:
@@ -414,15 +415,98 @@ class StarlinkCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         _LOGGER.debug("Minted a bearer token valid for %s s", lifetime)
         return True
 
-    def _request(self, method: str, url: str, **kwargs: Any) -> httpx.Response:
-        """Send a request, refreshing the bearer token once when it expired."""
+    @staticmethod
+    def _new_client() -> httpx.Client:
+        """Build the pooled client a config entry shares for its lifetime.
+
+        HTTP/2 keeps one TLS connection to starlink.com open between polls, so
+        the client is only rebuilt when the server closed the connection
+        underneath it (see :meth:`_send`).
+        """
+        return httpx.Client(http2=True, timeout=15.0, follow_redirects=True)
+
+    def _reset_client(self) -> None:
+        """Replace the connection pool a GOAWAY killed and re-apply the session."""
+        stale = self._client
+        self._client = self._new_client()
+        if stale is not None:
+            try:
+                stale.close()
+            except Exception:  # a dead pool must not block the new one
+                _LOGGER.debug("Ignoring an error while closing the stale client", exc_info=True)
+        self._sync_cookies_to_client()
+
+    @staticmethod
+    def _connection_dropped(err: BaseException) -> bool:
+        """Return True when the error means the server closed the connection.
+
+        Starlink's cloud ends an idle HTTP/2 connection with a GOAWAY frame,
+        whose ``additional_data`` decodes to "graceful shutdown". httpx does not
+        map h2's ``ConnectionTerminated`` to an httpx error, so it is matched by
+        name; the request that follows on the dead socket fails as ``Broken
+        pipe`` (or ``Connection reset by peer``) at the socket layer.
+        """
+        if isinstance(
+            err,
+            (
+                BrokenPipeError,
+                ConnectionResetError,
+                httpx.CloseError,
+                httpx.RemoteProtocolError,
+                httpx.WriteError,
+            ),
+        ):
+            return True
+        text = str(err)
+        return any(
+            marker in text
+            for marker in (
+                "ConnectionTerminated",
+                "graceful shutdown",
+                # The hex-encoded additional_data of the GOAWAY frame above.
+                "677261636566756c2073687574646f776e",
+                "Broken pipe",
+                "Connection reset by peer",
+            )
+        )
+
+    def _send(self, method: str, url: str, **kwargs: Any) -> httpx.Response:
+        """Send one request, rebuilding the client once if it was closed.
+
+        The request that discovered the dead socket was not served, so it is
+        retried once on a fresh pool with the cookie, the XSRF token and the
+        bearer token re-applied. A second failure is left to the caller: the
+        poll fails as it did before, without an endless retry loop.
+        """
         if self._client is None:
             raise RuntimeError("HTTP client is not initialised")
-        headers = {**self._session_headers, **kwargs.pop("headers", {})}
-        response = self._client.request(method, url, headers=headers, **kwargs)
+        try:
+            return self._client.request(method, url, **kwargs)
+        except Exception as err:  # re-raised below unless the pool died
+            if not self._connection_dropped(err):
+                raise
+            _LOGGER.debug(
+                "The Starlink connection was closed by the server (%s); "
+                "resetting the client and retrying %s %s",
+                err,
+                method,
+                url,
+            )
+            self._reset_client()
+            return self._client.request(method, url, **kwargs)
+
+    def _request(self, method: str, url: str, **kwargs: Any) -> httpx.Response:
+        """Send a request, refreshing the bearer token once when it expired.
+
+        The per-call headers are popped once: the token refresh used to re-pop
+        them and silently dropped the caller's ``headers`` from the retry.
+        """
+        extra_headers = kwargs.pop("headers", {})
+        headers = {**self._session_headers, **extra_headers}
+        response = self._send(method, url, headers=headers, **kwargs)
         if self._auth_lost(response) and self._refresh_bearer():
-            headers = {**self._session_headers, **kwargs.pop("headers", {})}
-            response = self._client.request(method, url, headers=headers, **kwargs)
+            headers = {**self._session_headers, **extra_headers}
+            response = self._send(method, url, headers=headers, **kwargs)
         return response
 
     def _auth_lost(self, response: httpx.Response) -> bool:
@@ -457,11 +541,7 @@ class StarlinkCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         if self._client is None:
             # One client for the whole lifetime of the entry, so HTTP/2 keeps
             # the TLS connection to starlink.com open between polls.
-            self._client = httpx.Client(
-                http2=True,
-                timeout=15.0,
-                follow_redirects=True,
-            )
+            self._client = self._new_client()
 
         self._load_persistent_data()
 
@@ -532,8 +612,8 @@ class StarlinkCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             return False
         try:
             headers = self._session_headers
-            response_home = self._client.get(STARLINK_PORTAL_HOME, headers=headers)
-            response_auth = self._client.get(STARLINK_AUTH_URL, headers=headers)
+            response_home = self._send("GET", STARLINK_PORTAL_HOME, headers=headers)
+            response_auth = self._send("GET", STARLINK_AUTH_URL, headers=headers)
 
             if {response_home.status_code, response_auth.status_code} & {401, 403}:
                 self._handle_auth_failure(
@@ -641,16 +721,16 @@ class StarlinkCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             return
 
         try:
-            response = self._client.get(
-                STARLINK_WEB_SERVICE_LINES, headers=self._session_headers
+            response = self._send(
+                "GET", STARLINK_WEB_SERVICE_LINES, headers=self._session_headers
             )
-        except httpx.HTTPError as err:
+        except Exception as err:  # the poll continues without that figure
             _LOGGER.debug("Service-lines fetch failed: %s", err, exc_info=True)
             return
 
         if self._auth_lost(response) and self._refresh_bearer():
-            response = self._client.get(
-                STARLINK_WEB_SERVICE_LINES, headers=self._session_headers
+            response = self._send(
+                "GET", STARLINK_WEB_SERVICE_LINES, headers=self._session_headers
             )
         if response.status_code in (401, 403) or "authenticated_user_required" in response.text[:200]:
             # The session is refused before any device id is known: this is the
@@ -693,13 +773,13 @@ class StarlinkCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                             self.discovered_ids.add(f"Router-{router_id}")
 
         try:
-            response = self._client.get(STARLINK_PORTAL_HOME, headers=headers)
+            response = self._send("GET", STARLINK_PORTAL_HOME, headers=headers)
             if response.status_code == 200:
                 found = set(re.findall(r"Router-[A-Fa-f0-9]{24}", response.text))
                 found.update(re.findall(r"ut[a-f0-9-]{36}", response.text))
                 found.update(re.findall(r"selectedDevice=([A-Fa-f0-9-]+)", response.text))
                 self.discovered_ids.update(found)
-        except httpx.HTTPError as err:
+        except Exception as err:  # discovery is best effort
             _LOGGER.debug("Account page discovery failed: %s", err, exc_info=True)
 
         if self.discovered_ids:
@@ -1379,7 +1459,8 @@ class StarlinkCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 "content-type": "application/grpc-web+proto",
                 "x-grpc-web": "1",
             }
-            response = self._client.post(
+            response = self._send(
+                "POST",
                 STARLINK_API_URL,
                 headers=headers,
                 content=self._grpc_web_frame(

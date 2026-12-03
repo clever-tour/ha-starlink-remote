@@ -182,6 +182,13 @@ Bypassed routers and dishes without the series produce no power entity.
 A router in bypass mode does not report clients; `wifi_bypassed` is set in the
 attributes, which indicates a valid reading rather than a missing one.
 
+**A poll logs a `ConnectionTerminated` or `Broken pipe` error.**
+Starlink's cloud closes an idle HTTP/2 connection with a GOAWAY frame
+("graceful shutdown"). The integration rebuilds the connection and retries the
+request once, so a single occurrence in the log is not a problem: the poll still
+delivers its values. Repeated entries mean the retry failed too; they are worth
+reporting with a debug log.
+
 **Diagnostics download.**
 Add the following to `configuration.yaml` to capture a full poll cycle before
 opening an issue:
@@ -207,6 +214,9 @@ originate from the [starlink-client](https://github.com/Eitol/starlink-client)
 project by Hector Oliveros, whose examples and gRPC logic informed this
 integration. That project is MIT licensed; its copyright and permission notice is
 reproduced in [`custom_components/starlink_remote/spacex/LICENSE`](custom_components/starlink_remote/spacex/LICENSE).
+
+HTTP/2 connection recovery (GOAWAY and broken-pipe handling) was contributed by
+[Coolie1101](https://github.com/Coolie1101).
 
 ## License
 
